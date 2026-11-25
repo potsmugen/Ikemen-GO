@@ -71,7 +71,7 @@ script.go (Go API) ↔ external/script/*.lua
 - **Only make the requested change.** Don't rename, reword, restructure or "fix" nearby code on the side. Mention other findings instead, so the real change stays easy to review.
 - **Ask when there's a design choice.** If there are several reasonable approaches, present them and let the maintainer pick rather than implementing one and revising it repeatedly.
 - **Check why something exists before removing it.** Look at callers and threads first (e.g. mutexes, reset lines, grace periods). Code that looks redundant is often covering a less obvious path such as Turns preloading or character reloading.
-- **Check Mugen's behavior in its source when needed.** [mugen-unleashed](https://github.com/zxmarcos/mugen-unleashed) is a C reconstruction of Mugen 1.1 Beta 1 (e.g. binding is in `src/playerstate.c`).
+- **Check Mugen's behavior in its source when needed.** [mugen-unleashed](https://github.com/zxmarcos/mugen-unleashed) (local copy: `D:\GitHub\mugen-unleashed`) is a C reconstruction of Mugen 1.1 Beta 1 (e.g. binding is in `src/playerstate.c`).
 - **Use `LogMessage()` for temporary debug prints.** It prints to the command line, so the output is easy to copy.
 - **Use `git --no-optional-locks` for read-only git commands** (`status`, `diff`). Tools that can't delete files may otherwise leave a stale `.git/index.lock` that blocks commits.
 - **Suggest a commit title and description when a task is fully done.** Not after each step, only once the change is finished. Keep both short and plain.
@@ -116,6 +116,14 @@ script.go (Go API) ↔ external/script/*.lua
   - New fields go after `sinscroll`. PalFX params use their own `palFX_*` enum, not the ex2 opcode list.
   - Wired through PalFX-family sctrls (shared `palFXSub`/`runSub`), ModifyBGCtrl, stage BGCtrl, `ReadPalFX`, motif ini and Lua `animSetPalFX`. Not in `palfxvar`, which exposes no `sin*` values and has few ex2 slots left.
   - Open: whether a given `phase` replaces the +90° shift used for period 2 (suggested: keep the shift only when `phase` isn't given).
+- **Projectile anim stepping after #4212** (https://github.com/ikemen-engine/Ikemen-GO/pull/4212). That PR moved projectile `UpdateSprite()`/`Action()` from `cueDraw()` into a new `stepAnim()` loop in `action()`, so rollback stays in sync. It works, but projectiles are now the only type with their own anim-step loop. Chars step in `c.tick()`, explods in `e.update()`.
+  - Only `Action()` matters for sync. It calls `UpdateSprite()` first (`anim.go`), then advances `curelem`, so after `Action()` the loaded sprite is still the old element. The separate `UpdateSprite()` on `tickFrame` loads the sprite for the element `Action()` moved to, so drawing doesn't lag a frame.
+  - `UpdateSprite()` can't simply go back to `cueDraw()`. At normal speed `Action()` would then run before it, and the sprite would show the next element one frame early.
+  - Proper fix:
+    1. Remove `stepAnim()` and its loop in `action()`.
+    2. Call `p.anim.Action()` at the end of `p.tick()`, after the whole `if !p.pauseBool {…}` block, if `p.anim != nil && !p.pauseBool && p.hitpause <= 0`. This keeps the current timing. Don't put it inside the `hitpause <= 0` branch: that check runs before `p.hitpause--`, so the anim would resume 1 frame later than now. `tick()` already returns on `SCF_disabled`.
+    3. Call `p.anim.UpdateSprite()` on `tickFrame` in `p.update()`, gated like the old code (`!p.pauseBool && p.hitpause <= 0`). Place it after the remove/anim-change block, with a `p.anim != nil` check, since that block can set `p.anim = nil`. It now runs before hit detection instead of after. Hit timing is unchanged, except for loops that wrap onto a zero-time element and negative `prelooptime`, where the hit check now matches the drawn sprite. Visible change: a projectile that hits on the first tick of a new element now shows that element during hitpause. Before, it kept the previous one while the hit used the new boxes (the TODO in `cueDraw()`). Mention it in the PR.
+    4. Clsn display regression: `getClsn()` reads `CurrentFrame()`, which is already advanced at draw time, so when frame stepping the boxes can be one element ahead of the hit check and the sprite. Give `getClsn()` a frame parameter. Hit detection passes `CurrentFrame()`, the display passes `drawFrame()`. Or keep `getClsn(group)` and add a separate function only the display calls. Trading and the hit against chars must keep `CurrentFrame()`.
 
 ## Default AI (ai.zss, in progress)
 
@@ -148,7 +156,7 @@ Goal: replace the engine's random AI inputs with a common state file, `data/ai.z
 - Attack and throw plans press again every other tick until an attack comes out, since a held button counts as one press and a press during recovery is lost. Retries stop once `moveType = A` is seen after the plan starts, so the AI doesn't mash during its own attack.
 - Dashes (plan 7) use AssertInput: tap, release, tap. Some walks become dashes (`aiLevelF * 50` chance), only standing with control, not walks to a target band. A forward dash holds forward to run until close; a back dash is never picked near the wall. Crouch holding skips dashes, since down would spoil the taps.
 - One distance scale: 6 bands (20/35/75/100/170). Bands 0-1 are close, 2-3 mid, 4-5 far. Walks stop on band membership: the target band when the plan has one (the best-scoring band), otherwise point blank going forward and the wall going back. Move-specific reaches (anti-air, throw) stay as raw distances.
-- Crouching is a timed commitment. It holds the stick down in neutral, but not during jumps, standing attacks or guards, so it can't turn a standing attack into a crouching one or override the high/low guard guess.
+- Crouching is a timed commitment. It holds the stick down only while waiting, so it can't turn walks into crouches, spoil other plans' inputs or override the high/low guard guess. It comes from low guards and crouching attacks (50% each, 30-90 ticks); raise those if the AI crouches too rarely.
 - Learning within a match: high/low guard bias, and a score per distance band (first hit of an exchange raises it, getting hit lowers it). The distance scores made the biggest difference: the AI drifts to where it has been winning.
 - Jumps are mostly forward. Back jumps depend on life lead and are blocked within about a quarter screen of the wall.
 - Not for tag partners waiting off screen (`!standby`): they still run states and commands. No training check: the training menu sets the dummy's AI level to 0 unless it's set to AI.
