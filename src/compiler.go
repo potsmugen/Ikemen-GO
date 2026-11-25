@@ -8823,11 +8823,21 @@ func (c *CharCompiler) Compile(p *Char, def string, gi *CharGlobalInfo) (map[int
 	// Compile common states
 	for _, key := range SortedKeys(sys.cfg.Common.States) {
 		for _, v := range sys.cfg.Common.States[key] {
+			// The default AI is appended below, so it always runs last
+			if _, file := SplitPath(v); strings.EqualFold(file, "ai.zss") {
+				continue
+			}
 			if err := c.stateCompile(states, v, []string{def, sys.motif.Def, sys.fightScreen.def, "", "data/"},
 				false, constants); err != nil {
 				return nil, err
 			}
 		}
+	}
+	// The default AI is engine behaviour, so it loads even when a config.ini
+	// from an older install doesn't list it
+	if err := c.stateCompile(states, "data/ai.zss", []string{def, sys.motif.Def, sys.fightScreen.def, "", "data/"},
+		false, constants); err != nil {
+		return nil, err
 	}
 	// Store functions in Global Info (static data), accessible to all instances
 	gi.callFuncs = c.funcs

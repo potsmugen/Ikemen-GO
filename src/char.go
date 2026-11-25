@@ -3982,7 +3982,6 @@ type Char struct {
 	CharSystemVar
 	aimg                 *AfterImage
 	p1facing             float32
-	cpucmd               int32
 	offset               [2]float32
 	stchtmp              bool
 	inguarddist          bool
@@ -4331,7 +4330,6 @@ func (c *Char) prepareNextRound() {
 	}
 
 	c.enemyNearP2Clear()
-	c.cpucmd = -1
 }
 
 // Return Char Global Info normally
@@ -5943,23 +5941,6 @@ func (c *Char) command(pn, i int) bool {
 		if c.curbuftime > 0 {
 			return true
 		}
-	}
-
-	// AI cheating for commands longer than 1 button
-	// Maybe it could just cheat all of them and skip these checks
-	if !c.asf(ASF_noaicheat) && c.controller < 0 && len(cl) > 0 {
-		steps := cl[0].steps
-		multiStep := len(steps) > 1
-		multiKey := len(steps) > 0 && len(steps[0].keys) > 1
-
-		if c.helperIndex != 0 || multiStep || multiKey {
-			if i == int(c.cpucmd) {
-				return true
-			}
-		}
-		// Our AI cheating is more efficient but it's not accurate to Mugen
-		// In Mugen, essentially command trigger returns true on average once every 10 seconds for difficulty 8,
-		// and once every 30 seconds for difficulty 1. Other difficulties are probably linearly interpolated
 	}
 
 	return false
@@ -14413,7 +14394,7 @@ func (cl *CharList) audit() {
 
 func (cl *CharList) commandUpdate() {
 	// Iterate players
-	for i, p := range sys.chars {
+	for _, p := range sys.chars {
 		if len(p) == 0 {
 			continue
 		}
@@ -14422,14 +14403,6 @@ func (cl *CharList) commandUpdate() {
 		// Update: No longer necessary. And Mugen doesn't do it. But also harmless
 		if root.scf(SCF_disabled) {
 			continue
-		}
-		// Select a random command for AI cheating
-		// The way this only allows one command to be cheated at a time may be the cause of issue #2022
-		cheat := int32(-1)
-		if root.controller < 0 {
-			if sys.roundState() == 2 && RandF32(0, sys.aiLevel[i]/2+32) > 32 { // TODO: Balance AI scaling
-				cheat = Rand(0, int32(len(root.cmd[root.ss.sb.playerNo].Commands))-1)
-			}
 		}
 		// Iterate root and helpers
 		for _, c := range p {
@@ -14492,8 +14465,6 @@ func (cl *CharList) commandUpdate() {
 					helperbug := c.helperIndex != 0 && c.stWgi().ikemenver[0] == 0 && c.stWgi().ikemenver[1] == 0
 					c.cmd[i].Step(c.controller < 0, helperbug, hpbuf, pausebuf, extratime)
 				}
-				// Enable AI cheated command
-				c.cpucmd = cheat
 			}
 		}
 	}

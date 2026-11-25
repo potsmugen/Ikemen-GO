@@ -1,0 +1,615 @@
+# Generic AI for characters without their own AI
+# Plays like someone who knows fighting games but has never used this character
+# Characters with their own AI can turn it off with Default.Enable.AI = 0 in their constants
+# Difficulty (aiLevel 1-8) changes decision pace, guard speed, guard rate, guess accuracy, aggression and mistakes
+
+#===============================================================================
+# How it works
+#
+# Runs in state +1, after the character's own states and the other common +1 code
+# So it sees the AssertSpecial and AssertInput flags set this tick, and it works in custom states too
+# Inputs and commands are recorded in maps during the tick and asserted at the end, so they apply on the next one
+# Maps live on the character, so rollback carries them along
+#
+# Each tick it learns from what just happened, decides whether to guard and carries out or picks a plan
+# Then it reacts to a few special cases (punish, wake-up, chaining a hit, teching a fall), presses buttons and sends the result
+# Plans, learning and the guard are documented at their own sections below
+#===============================================================================
+[StateDef +1]
+
+let runAi = const(Default.Enable.AI) && !isHelper && aiLevel > 0;
+
+# Learning is forgotten at the start of a match
+# Plans, crouching and freeze-ups are dropped every round so nothing carries into the next one
+if $runAi && roundState = 0 {
+	if matchNo = 1 && roundNo = 1 {
+		for j = 0; 5; 1 {
+			map(_ikemenAi_distScore, $j) := 0;
+		}
+		map(_ikemenAi_lowBias) := 0;
+	}
+	map(_ikemenAi_crouch) := 0;
+	map(_ikemenAi_planTime) := 0;
+	map(_ikemenAi_lapse) := 0;
+}
+
+# Runs for the root only, and its choices are also sent to helpers with keyctrl at the end
+# Only during the fight, not for tag partners waiting off screen
+# Skipped entirely when the character blocks both its inputs and its commands
+# The training menu needs no check here: it sets the dummy's AI level to 0 unless set to AI
+ignoreHitPause if $runAi && !standby && roundState = 2 && !(isAsserted(noAIButtonJam) && isAsserted(noAICheat)) {
+
+	let dist = abs(p2BodyDist x);
+
+	# Distance band 0-5, narrower up close where small distances matter more (240p)
+	# Point blank under 20, close 20-35, footsies 35-75, long pokes 75-100, far 100-170, full screen 170+
+	# Bands 0-1 count as close range, 2-3 as mid range and 4-5 as far
+	let band = 5;
+	if $dist < const240p(20) {
+		let band = 0;
+	} else if $dist < const240p(35) {
+		let band = 1;
+	} else if $dist < const240p(75) {
+		let band = 2;
+	} else if $dist < const240p(100) {
+		let band = 3;
+	} else if $dist < const240p(170) {
+		let band = 4;
+	}
+
+	# Life lead in percentage points, negative when losing
+	let lifeLead = (100.0 * life / lifeMax) - (100.0 * enemy, life / enemy, lifeMax);
+
+	# Low on life and losing: play recklessly
+	let panic = life * 100 / lifeMax < 30 && $lifeLead < -15;
+
+	# Near a wall: own back in the corner, or the enemy's
+	let cornered = backEdgeBodyDist < const240p(20);
+	let enemyCornered = p2,backEdgeBodyDist < const240p(20);
+	# Within about a quarter screen of the wall behind (320 wide in 240p): no jumping back
+	let nearWall = backEdgeBodyDist < const240p(60);
+
+	# Ticks between decisions, shorter at higher levels: about 12 at level 1, 2 at level 8
+	let pace = max(2, 13 - floor(aiLevelF * 1.4));
+
+	# Same flags that blocked the old engine AI: NoAIButtonJam blocks inputs, NoAICheat blocks commands
+	let canInput = !isAsserted(noAIButtonJam);
+	let canCmd = !isAsserted(noAICheat);
+
+	# Inputs, presses and command chosen this tick, sent at the end to the root and its keyctrl helpers
+	map(_ikemenAi_press) := 0;
+	map(_ikemenAi_up) := 0;
+	map(_ikemenAi_down) := 0;
+	map(_ikemenAi_fwd) := 0;
+	map(_ikemenAi_back) := 0;
+	map(_ikemenAi_btnA) := 0;
+	map(_ikemenAi_btnB) := 0;
+	map(_ikemenAi_btnC) := 0;
+	map(_ikemenAi_btnX) := 0;
+	map(_ikemenAi_btnY) := 0;
+	map(_ikemenAi_btnZ) := 0;
+	map(_ikemenAi_cmd) := 0;
+
+	#-------------------------------------------------------------------------
+	# Learn from results: what hits gets used more, what whiffs gets used less
+	#-------------------------------------------------------------------------
+	# Got hit while guarding: the guess was wrong, so lean the other way next time
+	if moveType = H && !map(_ikemenAi_wasHit) {
+		if map(_ikemenAi_guarding) = 1 {
+			map(_ikemenAi_lowBias) := min(3, map(_ikemenAi_lowBias) + 1);
+		} else if map(_ikemenAi_guarding) = 2 {
+			map(_ikemenAi_lowBias) := max(-3, map(_ikemenAi_lowBias) - 1);
+		}
+	}
+
+	# Distance scores: landing a hit at a distance raises its band, getting hit there lowers it
+	# Only the opening hit counts, not the rest of the combo
+	# Blocked hits don't count as losing
+	if moveHit && !map(_ikemenAi_enemyWasHit) {
+		map(_ikemenAi_distScore, $band) := min(10, map(_ikemenAi_distScore, $band) + 1);
+	}
+	if moveType = H && !map(_ikemenAi_wasHit) && !getHitVar(guarded) {
+		map(_ikemenAi_distScore, $band) := max(-10, map(_ikemenAi_distScore, $band) - 1);
+	}
+	map(_ikemenAi_enemyWasHit) := p2MoveType = H;
+	map(_ikemenAi_wasHit) := moveType = H;
+
+	# Just came out of blockstun
+	let blockEnded = map(_ikemenAi_blocking) && !(moveType = H && getHitVar(guarded));
+	map(_ikemenAi_blocking) := moveType = H && getHitVar(guarded);
+	map(_ikemenAi_guarding) := 0;
+
+	#-------------------------------------------------------------------------
+	# Guard: decide once when an attack comes into range, then react after a delay
+	#
+	# Whether to guard, how quickly and whether to guess low are decided once per attack
+	# The low guess leans away from whatever got through last time
+	#-------------------------------------------------------------------------
+	if inGuardDist {
+		map(_ikemenAi_guardTime) := map(_ikemenAi_guardTime) + 1;
+	} else {
+		map(_ikemenAi_guardTime) := 0;
+	}
+	if map(_ikemenAi_lapse) > 0 {
+		map(_ikemenAi_lapse) := map(_ikemenAi_lapse) - 1;
+	}
+	if map(_ikemenAi_guardTime) = 1 {
+		# Guard reaction time, a bit uneven
+		# About 15-19 ticks at level 1, 4-8 at level 8
+		map(_ikemenAi_guardDelay) := max(4, 16 - floor(aiLevelF * 1.5)) + randomRange(0, 4);
+
+		# Guards more when ahead on life
+		map(_ikemenAi_guard) := random < 350 + aiLevelF * 80 + max(0, $lifeLead) * 3;
+
+		# Guess low against crouching enemies, never low against jumping ones
+		# The guess also leans towards whatever got through last time
+		if p2StateType = A {
+			map(_ikemenAi_guardLow) := 0;
+		} else {
+			map(_ikemenAi_guardLow) := random < ifElse(p2StateType = C, 500 + aiLevelF * 60, 500 - aiLevelF * 60) + map(_ikemenAi_lowBias) * 120;
+		}
+
+		# Already crouched: guarding is quicker, like a player sitting on down-back
+		# The AI can't hold down-back all the time because some characters crouch walk
+		if stateType = C {
+			map(_ikemenAi_guardDelay) := max(2, map(_ikemenAi_guardDelay) - 4);
+		}
+	}
+
+	# Not while frozen up by a lapse
+	# Guarding during the pre-jump turns the jump backward, like it would for a human
+	if $canInput && map(_ikemenAi_guard) && map(_ikemenAi_guardTime) >= map(_ikemenAi_guardDelay) && map(_ikemenAi_lapse) <= 0 {
+		map(_ikemenAi_back) := 1;
+		map(_ikemenAi_guarding) := 1;
+		if map(_ikemenAi_guardLow) {
+			map(_ikemenAi_down) := 1;
+			map(_ikemenAi_guarding) := 2;
+
+			# Sometimes stay crouched after a low guard
+			if map(_ikemenAi_guardTime) = map(_ikemenAi_guardDelay) && random < 500 {
+				map(_ikemenAi_crouch) := randomRange(30, 90);
+			}
+		}
+
+		# Pick a fresh plan as soon as the guard ends
+		map(_ikemenAi_planTime) := 0;
+
+	} else {
+
+		#---------------------------------------------------------------------
+		# Plan: pick something to do, hold it for a while, then pick again
+		# 0 wait, 1 walk forward, 2 walk back, 3 jump, 4 attack, 5 crouch attack, 6 throw, 7 dash, 8 fake command
+		#
+		# One-time actions, like pressing up for a jump, happen on the plan's first tick only
+		# Guarding and a few events end a plan early
+		# Plans keep counting down during hitpause and pauses
+		#---------------------------------------------------------------------
+		if map(_ikemenAi_planTime) <= 0 {
+			# The weighted picks below share one roll
+			let r = random;
+
+			# Best-scoring band, preferring the band the AI is in on a tie
+			let bestBand = $band;
+			for j = 0; 5; 1 {
+				if map(_ikemenAi_distScore, $j) > map(_ikemenAi_distScore, $bestBand) {
+					let bestBand = $j;
+				}
+			}
+			let score = map(_ikemenAi_distScore, $band);
+			let bestScore = map(_ikemenAi_distScore, $bestBand);
+
+			# Attacks more at distances where it has been winning, less where it has been losing
+			let attack = 100 + aiLevelF * 70 + max(-5, min(5, $score)) * 40;
+			let special = aiLevelF * 30;
+
+			# Only walks towards the best-scoring band have a target distance
+			let target = -1;
+			if random < max(0, 8 - aiLevelF) * 7 {
+				# Low levels sometimes freeze up for a moment, like an overwhelmed beginner
+				# It can't guard until that passes
+				map(_ikemenAi_plan) := 0;
+				map(_ikemenAi_lapse) := randomRange(30, 60);
+			} else if p2StateType = A && $dist < const240p(70) && random < 100 + aiLevelF * 80 {
+				# Anti-air
+				map(_ikemenAi_plan) := 4;
+			} else if $panic && random < 400 {
+				# Panic: jump in, throw out a command or mash
+				if $r < 300 {
+					map(_ikemenAi_plan) := 3;
+				} else if $r < 650 {
+					map(_ikemenAi_plan) := 8;
+				} else {
+					map(_ikemenAi_plan) := 4;
+				}
+			} else if $lifeLead > 0 && random < min(400, $lifeLead * 8) {
+				# Winning: sometimes just stand still and let the enemy come
+				map(_ikemenAi_plan) := 0;
+			} else if $bestScore >= 2 && $bestScore - $score >= 2 && random < 300 + aiLevelF * 60 {
+				# Move towards the distance where it has been winning
+				map(_ikemenAi_plan) := ifElse($bestBand < $band, 1, 2);
+				let target = $bestBand;
+			} else if random < 300 - aiLevelF * 20 {
+				# Sometimes wait, walk or jump at random, like the old engine AI
+				# Some characters expect AI movement to be unpredictable
+				map(_ikemenAi_plan) := randomRange(0, 3);
+			} else if $band >= 4 {
+				# Far: close the distance, sometimes zone with a special
+				if $r < 600 {
+					map(_ikemenAi_plan) := 1;
+				} else if $r < 750 {
+					map(_ikemenAi_plan) := 3;
+				} else if $r < 750 + $special {
+					map(_ikemenAi_plan) := 8;
+				} else {
+					map(_ikemenAi_plan) := 0;
+				}
+			} else if $band >= 2 {
+				# Mid range: approach, jump in or poke
+				if $r < 350 {
+					map(_ikemenAi_plan) := 1;
+				} else if $r < 400 {
+					map(_ikemenAi_plan) := 3;
+				} else if $r < 400 + $attack / 2 {
+					map(_ikemenAi_plan) := 4 + randomRange(0, 1);
+				} else if $r < 500 + $attack / 2 {
+					map(_ikemenAi_plan) := 2;
+				} else {
+					map(_ikemenAi_plan) := 0;
+				}
+			} else {
+				# Close: mostly attack, sometimes throw or back off
+				if $dist < const240p(15) && p2StateType != A && p2MoveType != H && $r < 150 {
+					map(_ikemenAi_plan) := 6;
+				} else if $r < $special * 2 {
+					map(_ikemenAi_plan) := 8;
+				} else if $r < $special * 2 + 250 + $attack {
+					map(_ikemenAi_plan) := 4 + randomRange(0, 1);
+				} else if $r < $special * 2 + 350 + $attack {
+					map(_ikemenAi_plan) := 2;
+				} else {
+					map(_ikemenAi_plan) := 0;
+				}
+			}
+
+			# Corners: don't back into the wall, and keep the pressure on a cornered enemy
+			if map(_ikemenAi_plan) = 2 && $cornered {
+				map(_ikemenAi_plan) := ifElse(random < 300, 3, 1);
+			} else if map(_ikemenAi_plan) = 2 && $enemyCornered {
+				map(_ikemenAi_plan) := 4 + randomRange(0, 1);
+			}
+
+			# Standing attacks need to leave the crouch first, so wait for it instead
+			if map(_ikemenAi_plan) = 4 && stateType = C {
+				map(_ikemenAi_plan) := 0;
+			}
+
+			# Some walks become dashes, more often at higher levels, but only when standing with control
+			# Not walks to a target band, where a dash would overshoot, and never a back dash near the wall
+			if ctrl && stateType = S && $target < 0 && random < aiLevelF * 50 {
+				if map(_ikemenAi_plan) = 1 && $band >= 2 {
+					map(_ikemenAi_plan) := 7;
+					map(_ikemenAi_dashBack) := 0;
+				} else if map(_ikemenAi_plan) = 2 && !$nearWall {
+					map(_ikemenAi_plan) := 7;
+					map(_ikemenAi_dashBack) := 1;
+				}
+			}
+
+			# Walks stop at the target band when it lies that way
+			# Otherwise forward stops at point blank and back only at the wall
+			if map(_ikemenAi_plan) = 1 {
+				if $target >= 0 && $target < $band {
+					map(_ikemenAi_walkBand) := $target;
+				} else {
+					map(_ikemenAi_walkBand) := 0;
+				}
+			} else if map(_ikemenAi_plan) = 2 {
+				if $target > $band {
+					map(_ikemenAi_walkBand) := $target;
+				} else {
+					map(_ikemenAi_walkBand) := 6;
+				}
+			}
+
+			# Shorter plans up close so buttons come out more often
+			if $band <= 1 {
+				map(_ikemenAi_planTime) := randomRange(max(2, floor($pace / 2)), $pace + 2);
+			} else {
+				map(_ikemenAi_planTime) := randomRange($pace, $pace * 2 + 4);
+			}
+			map(_ikemenAi_planTime) := max(map(_ikemenAi_planTime), map(_ikemenAi_lapse));
+
+			# Walk for a while instead of switching direction all the time
+			if map(_ikemenAi_plan) = 1 || map(_ikemenAi_plan) = 2 {
+				map(_ikemenAi_planTime) := max(map(_ikemenAi_planTime), randomRange(20, 45));
+			}
+
+			# A back dash is just the input
+			# A forward dash keeps running until close
+			if map(_ikemenAi_plan) = 7 {
+				map(_ikemenAi_dashTick) := 0;
+				map(_ikemenAi_planTime) := ifElse(map(_ikemenAi_dashBack), 4, randomRange(15, 40));
+			}
+
+			# A fake command is a few ticks of motion, then 3 tries at the command
+			if map(_ikemenAi_plan) = 8 {
+				map(_ikemenAi_planTime) := randomRange(8, 14) + 3;
+			}
+
+			if map(_ikemenAi_plan) = 3 {
+				# Mostly jump forward
+				# Jump back to play safe with a big life lead, rarely when losing
+				# Never jump back towards a nearby wall
+				let backChance = 100;
+				if $lifeLead >= 25 {
+					let backChance = 300;
+				} else if $lifeLead < 0 {
+					let backChance = 30;
+				}
+				map(_ikemenAi_jumpBack) := !$nearWall && random < $backChance;
+
+				# Hold the direction long enough to leave the ground
+				map(_ikemenAi_planTime) := max(map(_ikemenAi_planTime), 15);
+			}
+			map(_ikemenAi_planStart) := 1;
+			map(_ikemenAi_attacked) := 0;
+		}
+
+		# Attack and throw plans press again every other tick until an attack comes out
+		# A held button counts as one press, and a press during recovery is lost
+		if moveType = A && !map(_ikemenAi_planStart) {
+			map(_ikemenAi_attacked) := 1;
+		}
+		let retry = map(_ikemenAi_planStart) || (!map(_ikemenAi_attacked) && map(_ikemenAi_planTime) % 2 = 0);
+
+		# Carry out the plan
+		if !$canInput {
+			# Inputs blocked by the character: only the command of a fake command plan is left
+			if $canCmd && map(_ikemenAi_plan) = 8 && map(_ikemenAi_planTime) <= 3 {
+				map(_ikemenAi_cmd) := 1;
+			}
+		} else {
+			switch map(_ikemenAi_plan) {
+			case 1:
+				# Reached the target band: stop and pick a new plan next tick
+				if $band <= map(_ikemenAi_walkBand) {
+					map(_ikemenAi_planTime) := 0;
+				} else {
+					map(_ikemenAi_fwd) := 1;
+				}
+			case 2:
+				# Reached the target band or the wall: stop and pick a new plan next tick
+				if $band >= map(_ikemenAi_walkBand) || $cornered {
+					map(_ikemenAi_planTime) := 0;
+				} else {
+					map(_ikemenAi_back) := 1;
+				}
+			case 3:
+				if map(_ikemenAi_jumpBack) {
+					map(_ikemenAi_back) := 1;
+				} else {
+					map(_ikemenAi_fwd) := 1;
+				}
+				if map(_ikemenAi_planStart) {
+					map(_ikemenAi_up) := 1;
+				}
+			case 4:
+				if $retry {
+					map(_ikemenAi_press) := 1;
+				}
+			case 5:
+				map(_ikemenAi_down) := 1;
+
+				# Sometimes stay crouched for a while after a crouching attack
+				if map(_ikemenAi_planStart) && random < 500 {
+					map(_ikemenAi_crouch) := randomRange(30, 90);
+				}
+				if $retry {
+					map(_ikemenAi_press) := 1;
+				}
+			case 6:
+				# Throw attempt: hold forward and press a button
+				map(_ikemenAi_fwd) := 1;
+				if $retry {
+					map(_ikemenAi_press) := 1;
+				}
+			case 7:
+				# Dash: tap, release, tap
+				let dashTick = map(_ikemenAi_dashTick);
+				if map(_ikemenAi_dashBack) {
+					if $dashTick = 0 || $dashTick = 2 {
+						map(_ikemenAi_back) := 1;
+					}
+				} else {
+					# A forward dash then holds forward to keep running
+					if $dashTick != 1 {
+						map(_ikemenAi_fwd) := 1;
+					}
+				}
+
+				# Close enough: stop running and pick a new plan next tick
+				if $dashTick > 2 && $band <= 1 {
+					map(_ikemenAi_planTime) := 0;
+				}
+				map(_ikemenAi_dashTick) := $dashTick + 1;
+			case 8:
+				# Fake command: random directions so it looks like a motion, then a random command
+				# Each direction is held a few ticks so it shows
+				# 0 back, 1 down-back, 2 down, 3 down-forward, 4 forward
+				if map(_ikemenAi_planStart) || map(_ikemenAi_planTime) % 3 = 0 {
+					map(_ikemenAi_fakeDir) := randomRange(0, 4);
+				}
+				let dir = map(_ikemenAi_fakeDir);
+				map(_ikemenAi_back) := $dir <= 1;
+				map(_ikemenAi_down) := $dir >= 1 && $dir <= 3;
+				map(_ikemenAi_fwd) := $dir >= 3;
+
+				# Last 3 ticks: try the command, or a random button when commands are blocked
+				if map(_ikemenAi_planTime) <= 3 {
+					if $canCmd {
+						map(_ikemenAi_cmd) := 1;
+					} else {
+						map(_ikemenAi_press) := 1;
+					}
+				}
+			}
+		}
+		map(_ikemenAi_planStart) := 0;
+		map(_ikemenAi_planTime) := map(_ikemenAi_planTime) - 1;
+	}
+
+	# Keep holding down while committed to crouching, except during jumps, throws and dashes
+	# Standing attacks need the stick free, and the guard code above makes its own high/low guess
+	if map(_ikemenAi_crouch) > 0 {
+		if $canInput && map(_ikemenAi_plan) != 3 && map(_ikemenAi_plan) != 4 && map(_ikemenAi_plan) != 6 && map(_ikemenAi_plan) != 7 && !map(_ikemenAi_guarding) {
+			map(_ikemenAi_down) := 1;
+		}
+		map(_ikemenAi_crouch) := map(_ikemenAi_crouch) - 1;
+	}
+
+	#-------------------------------------------------------------------------
+	# Punish: attack right after blocking if the enemy is close and not attacking
+	#-------------------------------------------------------------------------
+	if $blockEnded && $band <= 1 && p2MoveType != A && random < 150 + aiLevelF * 80 {
+		map(_ikemenAi_press) := 1;
+		map(_ikemenAi_planTime) := 0;
+	}
+
+	#-------------------------------------------------------------------------
+	# Wake-up: decide when knocked down (guard, mash or random command), act while getting up
+	#-------------------------------------------------------------------------
+	if stateType = L && prevStateType != L {
+		# 0 guard, 1 mash, 2 random command
+		let r = random;
+		if $r < 200 + aiLevelF * 70 {
+			map(_ikemenAi_wakeup) := 0;
+		} else if $r < 600 + aiLevelF * 35 {
+			map(_ikemenAi_wakeup) := 1;
+		} else {
+			map(_ikemenAi_wakeup) := 2;
+		}
+	}
+
+	# Getting up: still lying, but no longer in a hit state
+	if stateType = L && moveType != H {
+		if map(_ikemenAi_wakeup) = 0 {
+			if $canInput {
+				map(_ikemenAi_back) := 1;
+			}
+		} else if map(_ikemenAi_wakeup) = 1 {
+			if random < 300 {
+				map(_ikemenAi_press) := 1;
+			}
+		} else if $canCmd && random < 150 {
+			map(_ikemenAi_cmd) := 1;
+		}
+	}
+
+	# While lying down, send random commands to aid legacy "impossible commands" AI activation
+	if $canCmd && stateType = L && moveType = H {
+		map(_ikemenAi_cmd) := 1;
+	}
+
+	#-------------------------------------------------------------------------
+	# Keep attacking after an attack connects so chains and cancels come out
+	#-------------------------------------------------------------------------
+	# Buttons go light to medium to heavy, like a beginner chaining attacks
+	# Also on block and reversal, so block strings and cancels come out there too
+	if (moveContact || moveReversed) && random < aiLevelF * 40 + $panic * 150 {
+		map(_ikemenAi_press) := 2;
+
+		# Sometimes try to cancel into a random command, more often after a heavy button
+		if $canCmd && random < aiLevelF * ifElse(map(_ikemenAi_lastBtn) % 3 = 2, 60, 20) {
+			map(_ikemenAi_cmd) := 1;
+		}
+	}
+
+	#-------------------------------------------------------------------------
+	# Recover from falls
+	#-------------------------------------------------------------------------
+	if $canCmd && moveType = H && random < aiLevelF * 30 {
+		map(_ikemenAi_cmd) := 2;
+	}
+
+	#-------------------------------------------------------------------------
+	# Press attack buttons
+	#-------------------------------------------------------------------------
+	if $canInput && map(_ikemenAi_press) {
+		# A fresh press is usually one button, sometimes two or three at once
+		# A chain press is always one button
+		let count = 1;
+		if map(_ikemenAi_press) = 1 {
+			let count = 1 + (random < 250) + (random < 80);
+		}
+		for i = 1; $count; 1 {
+			# Chain: next stronger button of the same row (a b c or x y z), random after the heavy one
+			let btn = randomRange(0, 5);
+			if map(_ikemenAi_press) = 2 && map(_ikemenAi_lastBtn) % 3 < 2 {
+				let btn = map(_ikemenAi_lastBtn) + 1;
+			}
+
+			# Remember the first button so a chain can continue from it
+			if $i = 1 {
+				map(_ikemenAi_lastBtn) := $btn;
+			}
+			switch $btn {
+			case 0:
+				map(_ikemenAi_btnA) := 1;
+			case 1:
+				map(_ikemenAi_btnB) := 1;
+			case 2:
+				map(_ikemenAi_btnC) := 1;
+			case 3:
+				map(_ikemenAi_btnX) := 1;
+			case 4:
+				map(_ikemenAi_btnY) := 1;
+			case 5:
+				map(_ikemenAi_btnZ) := 1;
+			}
+		}
+	}
+
+	#-------------------------------------------------------------------------
+	# Send the chosen inputs and command to the root and every helper with keyctrl
+	#-------------------------------------------------------------------------
+	for i = 0; numHelper; 1 {
+		if $i = 0 || helperIndex($i), helperVar(keyctrl) {
+			let id = helperIndex($i), ID;
+			if map(_ikemenAi_up) {
+				assertInput{flag: U; redirectID: $id}
+			}
+			if map(_ikemenAi_down) {
+				assertInput{flag: D; redirectID: $id}
+			}
+			if map(_ikemenAi_fwd) {
+				assertInput{flag: F; redirectID: $id}
+			}
+			if map(_ikemenAi_back) {
+				assertInput{flag: B; redirectID: $id}
+			}
+			if map(_ikemenAi_btnA) {
+				assertInput{flag: a; redirectID: $id}
+			}
+			if map(_ikemenAi_btnB) {
+				assertInput{flag: b; redirectID: $id}
+			}
+			if map(_ikemenAi_btnC) {
+				assertInput{flag: c; redirectID: $id}
+			}
+			if map(_ikemenAi_btnX) {
+				assertInput{flag: x; redirectID: $id}
+			}
+			if map(_ikemenAi_btnY) {
+				assertInput{flag: y; redirectID: $id}
+			}
+			if map(_ikemenAi_btnZ) {
+				assertInput{flag: z; redirectID: $id}
+			}
+			if map(_ikemenAi_cmd) = 1 {
+				assertCommand{name: ""; buffer.time: 2; redirectID: $id}
+			} else if map(_ikemenAi_cmd) = 2 {
+				assertCommand{name: "recovery"; buffer.time: 2; redirectID: $id}
+			}
+		}
+	}
+}
