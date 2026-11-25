@@ -205,9 +205,9 @@ func (rs *RollbackSystem) runFrame() bool {
 
 	if rs.session.syncTest && rs.session.netTime == 0 {
 		if rs.session.config.DesyncTestAI {
-			buffer = getAIInputs(0)
+			buffer = getSyncTestInputs(0)
 			ggpoerr = rs.session.backend.AddLocalInput(ggpo.PlayerHandle(0), buffer, len(buffer))
-			buffer = getAIInputs(1)
+			buffer = getSyncTestInputs(1)
 			ggpoerr = rs.session.backend.AddLocalInput(ggpo.PlayerHandle(1), buffer, len(buffer))
 		} else {
 			buffer = rs.getInputs(0)
@@ -304,27 +304,14 @@ func (rs *RollbackSystem) simulateFrame() bool {
 	}
 }
 
-func getAIInputs(player int) []byte {
-	var ib InputBits
-	ib.SetInputAI(player)
-	return append(encodeInputs(ib), make([]byte, 6)...)
-}
-
-func (ib *InputBits) SetInputAI(in int) {
-	*ib = InputBits(Btoi(sys.aiInput[in].U()) |
-		Btoi(sys.aiInput[in].D())<<1 |
-		Btoi(sys.aiInput[in].L())<<2 |
-		Btoi(sys.aiInput[in].R())<<3 |
-		Btoi(sys.aiInput[in].a())<<4 |
-		Btoi(sys.aiInput[in].b())<<5 |
-		Btoi(sys.aiInput[in].c())<<6 |
-		Btoi(sys.aiInput[in].x())<<7 |
-		Btoi(sys.aiInput[in].y())<<8 |
-		Btoi(sys.aiInput[in].z())<<9 |
-		Btoi(sys.aiInput[in].s())<<10 |
-		Btoi(sys.aiInput[in].d())<<11 |
-		Btoi(sys.aiInput[in].w())<<12 |
-		Btoi(sys.aiInput[in].m())<<13)
+// Deterministic button presses for the offline sync test, which has no human to drive the fight
+func getSyncTestInputs(player int) []byte {
+	// Cheap hash of the frame and player, so the test presses the same buttons every run
+	x := uint32(sys.frameCounter)*0x9E3779B9 + uint32(player+1)
+	x ^= x >> 16
+	x *= 0x7FEB352D
+	x ^= x >> 15
+	return append(encodeInputs(InputBits(x&0x3FFF)), make([]byte, 6)...)
 }
 
 func readI16(b []byte) int16 {
