@@ -2817,6 +2817,8 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 			opc = OC_ex_gethitvar_damage
 		case "guardcount":
 			opc = OC_ex_gethitvar_guardcount
+		case "hit":
+			opc = OC_ex_gethitvar_hit
 		case "hitcount":
 			opc = OC_ex_gethitvar_hitcount
 		case "fallcount":
@@ -2906,6 +2908,8 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 			opc = OC_ex_gethitvar_playerno
 		case "redlife":
 			opc = OC_ex_gethitvar_redlife
+		case "reversed":
+			opc = OC_ex_gethitvar_reversed
 		case "score":
 			opc = OC_ex_gethitvar_score
 		case "hitdamage":
