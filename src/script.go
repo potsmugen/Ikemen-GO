@@ -7625,6 +7625,8 @@ func triggerFunctions(l *lua.LState) {
 			lv = lua.LNumber(c.ghv.damage)
 		case "guardcount":
 			lv = lua.LNumber(c.ghv.guardcount)
+		case "hit":
+			lv = lua.LBool(c.ghv.contact == MC_Hit)
 		case "hitcount":
 			lv = lua.LNumber(c.ghv.hitcount)
 		case "fallcount":
@@ -7676,7 +7678,7 @@ func triggerFunctions(l *lua.LState) {
 		case "hitid", "chainid":
 			lv = lua.LNumber(c.ghv.chainId())
 		case "guarded":
-			lv = lua.LBool(c.ghv.guarded)
+			lv = lua.LBool(c.ghv.contact == MC_Guarded)
 		case "isbound":
 			lv = lua.LBool(c.targetBinder() != nil)
 		case "fall":
@@ -7735,6 +7737,8 @@ func triggerFunctions(l *lua.LState) {
 			lv = lua.LNumber(c.ghv.teamside + 1)
 		case "redlife":
 			lv = lua.LNumber(c.ghv.redlife)
+		case "reversed":
+			lv = lua.LBool(c.ghv.contact == MC_Reversed)
 		case "score":
 			lv = lua.LNumber(c.ghv.score)
 		case "hitdamage":
