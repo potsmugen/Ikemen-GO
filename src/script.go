@@ -9081,6 +9081,10 @@ func triggerFunctions(l *lua.LState) {
 			lv = lua.LNumber(c.ghv.fall_envshake_diradd)
 		case "fall.envshake.decay":
 			lv = lua.LNumber(c.ghv.fall_envshake_decay)
+		case "fall.envshake.diradd":
+			lv = lua.LNumber(c.ghv.fall_envshake_diradd)
+		case "fall.envshake.decay":
+			lv = lua.LNumber(c.ghv.fall_envshake_decay)
 		case "attr":
 			lv = lua.LString(attrString(c.ghv.attr))
 		case "dizzypoints":
