@@ -1,0 +1,2619 @@
+;-----------------------------------------------------------
+; This file lists every fight screen (lifebar) parameter that Ikemen GO
+; reads from fight.def, with the value the engine uses when the parameter
+; is left out.
+;
+; This file is not loaded by the engine. It's a reference for adding
+; parameters to your own fight.def file. Features that didn't exist in
+; Mugen have a short comment. See the wiki for details:
+; https://github.com/ikemen-engine/Ikemen-GO/wiki/Lifebar-features
+;
+;-----------------------------------------------------------
+; Notes:
+;   - only copy the parameters you use. Some features turn on as soon as
+;     a parameter exists, even with the default value: a team mode
+;     section replaces the one it falls back to, and spr, anim or text
+;     turn on groups such as round.single, ai.win and ai.lose.
+;   - this file lists only p1 and team1. p2 and team2 take the same
+;     parameters with the same defaults, and Simul and Tag sections also
+;     read p3 to p8. A prefix can list several players with | (p1|p2.pos)
+;     or all of them with * (p*.pos, team*.pos).
+;   - numbered series list only the first entry, with the range in a
+;     comment (round1 to round9, bg0 to bg31, fx1 to fx3, font<n>).
+;   - text enclosed in angle brackets in parameter names should be
+;     replaced (including the brackets) with appropriate data, e.g.
+;     <mode> is a string returned by the GameMode trigger.
+;   - font parameters consist of the following arguments:
+;       fnt, bank, align, r, g, b, a, height
+;     where fnt is the font number declared under [Files]. r, g and b of
+;     -1 keep the font's own colors. height is used only by Truetype
+;     fonts.
+;   - the value -1 used as fnt index, anim, or spr/snd group disables them
+;   - layerno: 0 is behind the players, 1 in front of them, 2 in front of
+;     the foreground, -1 is drawn before layer 0.
+;   - window = x1, y1, x2, y2: only the part inside the box is drawn.
+;     Empty means the whole screen.
+;   - every element with spr or anim, and every text element, also takes
+;     palette effects with the palfx. prefix (default value in brackets):
+;       palfx.time (-1, forever), palfx.add (0, 0, 0),
+;       palfx.mul (256, 256, 256), palfx.sinadd (0, 0, 0, 0),
+;       palfx.sinmul (0, 0, 0, 0), palfx.sincolor (0, 0),
+;       palfx.sinhue (0, 0), palfx.sinscroll (0, 0), palfx.invertall (0),
+;       palfx.invertblend (0), palfx.color (256), palfx.hue (0),
+;       palfx.scroll (0), palfx.waveform (sine: sine, saw, triangle,
+;       square). They work like the PalFX state controller. Text elements
+;       accept them only with sprite fonts.
+;   - threshold variants: some elements accept a number after their name,
+;     e.g. p1.front50.spr. The variant replaces the base element while the
+;     tracked value is at or above the number; the highest one reached
+;     wins. They are shown commented out (;;) where they apply.
+;
+;-----------------------------------------------------------
+
+;---------------------------------------------------------------------------
+[Info]
+
+	; Name and author, readable by characters with the FightScreenVar trigger
+	name = 
+	author = 
+	mugenversion = 
+	; Setting any value removes the hardcoded delay on the KO, Double KO and
+	; Time Over screens
+	ikemenversion = 
+	; Coordinate space of the lifebar. Empty uses the screenpack localcoord
+	localcoord = 
+	; 1 scales fonts down by 50%, for Mugen 2002 "D4" lifebars
+	doubleres = 0
+
+;---------------------------------------------------------------------------
+[Files]
+
+	sff = 
+	snd = 
+	fightfx.sff = 
+	fightfx.air = 
+	common.snd = 
+	; Common FX files, fx1 to fx3, loaded like CommonFX in config.json
+	fx1 = 
+	; Fonts, any number after font
+	font1 = 
+	; Truetype size, -1 uses the size from the DEF file
+	font1.height = -1
+
+;---------------------------------------------------------------------------
+[FightFx]
+
+	; Scale of the fightfx.sff/air effects
+	scale = 1.0
+
+;---------------------------------------------------------------------------
+[Lifebar]
+	; Takes the same parameters in all team variants (see below)
+
+	; 1 also draws the shift element over mid
+	mid.shift = 0
+	; 0 lets mid keep depleting during hits and combos
+	mid.freeze = 1
+	; Ticks before mid starts depleting
+	mid.delay = 30
+	; Speed of mid relative to life
+	mid.mult = 1.0
+	; Number of steps mid takes to deplete
+	mid.steps = 8.0
+	; 1 draws players 1 and 2 on top of their partners
+	leaderontop = 0
+
+	p1.pos = 0, 0
+	p1.range.x = 0, 0
+	; Vertical range, for bars that deplete vertically
+	p1.range.y = 0, 0
+	; 1 depletes the bar by scaling the sprite instead of cropping it
+	p1.scalefill = 0
+
+	p1.bg0.anim = -1
+	p1.bg0.spr = -1, 0
+	p1.bg0.offset = 0, 0
+	p1.bg0.facing = 1
+	p1.bg0.vfacing = 1
+	p1.bg0.layerno = 0
+	p1.bg0.scale = 1.0, 1.0
+	p1.bg0.angle = 0
+	p1.bg0.xangle = 0
+	p1.bg0.yangle = 0
+	p1.bg0.xshear = 0
+	p1.bg0.focallength = 2048
+	p1.bg0.projection = orthographic
+	p1.bg0.window = 
+
+	p1.bg1.anim = -1
+	p1.bg1.spr = -1, 0
+	p1.bg1.offset = 0, 0
+	p1.bg1.facing = 1
+	p1.bg1.vfacing = 1
+	p1.bg1.layerno = 0
+	p1.bg1.scale = 1.0, 1.0
+	p1.bg1.angle = 0
+	p1.bg1.xangle = 0
+	p1.bg1.yangle = 0
+	p1.bg1.xshear = 0
+	p1.bg1.focallength = 2048
+	p1.bg1.projection = orthographic
+	p1.bg1.window = 
+
+	p1.bg2.anim = -1
+	p1.bg2.spr = -1, 0
+	p1.bg2.offset = 0, 0
+	p1.bg2.facing = 1
+	p1.bg2.vfacing = 1
+	p1.bg2.layerno = 0
+	p1.bg2.scale = 1.0, 1.0
+	p1.bg2.angle = 0
+	p1.bg2.xangle = 0
+	p1.bg2.yangle = 0
+	p1.bg2.xshear = 0
+	p1.bg2.focallength = 2048
+	p1.bg2.projection = orthographic
+	p1.bg2.window = 
+
+	p1.mid.anim = -1
+	p1.mid.spr = -1, 0
+	p1.mid.offset = 0, 0
+	p1.mid.facing = 1
+	p1.mid.vfacing = 1
+	p1.mid.layerno = 0
+	p1.mid.scale = 1.0, 1.0
+	p1.mid.angle = 0
+	p1.mid.xangle = 0
+	p1.mid.yangle = 0
+	p1.mid.xshear = 0
+	p1.mid.focallength = 2048
+	p1.mid.projection = orthographic
+	p1.mid.window = 
+
+	p1.front.anim = -1
+	p1.front.spr = -1, 0
+	p1.front.offset = 0, 0
+	p1.front.facing = 1
+	p1.front.vfacing = 1
+	p1.front.layerno = 0
+	p1.front.scale = 1.0, 1.0
+	p1.front.angle = 0
+	p1.front.xangle = 0
+	p1.front.yangle = 0
+	p1.front.xshear = 0
+	p1.front.focallength = 2048
+	p1.front.projection = orthographic
+	p1.front.window = 
+	;;p1.front<n>.spr = -1, 0  ; threshold variant, <n> = life percentage
+
+	; Drawn over front, fades in as the value drops
+	p1.shift.anim = -1
+	p1.shift.spr = -1, 0
+	p1.shift.offset = 0, 0
+	p1.shift.facing = 1
+	p1.shift.vfacing = 1
+	p1.shift.layerno = 0
+	p1.shift.scale = 1.0, 1.0
+	p1.shift.angle = 0
+	p1.shift.xangle = 0
+	p1.shift.yangle = 0
+	p1.shift.xshear = 0
+	p1.shift.focallength = 2048
+	p1.shift.projection = orthographic
+	p1.shift.window = 
+
+	p1.top.anim = -1
+	p1.top.spr = -1, 0
+	p1.top.offset = 0, 0
+	p1.top.facing = 1
+	p1.top.vfacing = 1
+	p1.top.layerno = 0
+	p1.top.scale = 1.0, 1.0
+	p1.top.angle = 0
+	p1.top.xangle = 0
+	p1.top.yangle = 0
+	p1.top.xshear = 0
+	p1.top.focallength = 2048
+	p1.top.projection = orthographic
+	p1.top.window = 
+
+	; Range, in percent, in which warn is shown, e.g. 20, 1
+	p1.warn.range = 0, 0
+
+	p1.warn.anim = -1
+	p1.warn.spr = -1, 0
+	p1.warn.offset = 0, 0
+	p1.warn.facing = 1
+	p1.warn.vfacing = 1
+	p1.warn.layerno = 0
+	p1.warn.scale = 1.0, 1.0
+	p1.warn.angle = 0
+	p1.warn.xangle = 0
+	p1.warn.yangle = 0
+	p1.warn.xshear = 0
+	p1.warn.focallength = 2048
+	p1.warn.projection = orthographic
+	p1.warn.window = 
+
+	; %d is replaced with the value, %p with the percentage
+	p1.value.font = -1, 0, 0, -1, -1, -1, 255, -1
+	p1.value.text = "%d"
+	p1.value.offset = 0, 0
+	p1.value.facing = 1
+	p1.value.vfacing = 1
+	p1.value.layerno = 0
+	p1.value.scale = 1.0, 1.0
+	p1.value.angle = 0
+	p1.value.xangle = 0
+	p1.value.yangle = 0
+	p1.value.xshear = 0
+	p1.value.focallength = 2048
+	p1.value.projection = orthographic
+	p1.value.window = 
+	;;p1.value<n>.font = -1, 0  ; threshold variant, <n> = life percentage
+	;;p1.bg0<n>.spr = -1, 0  ; nightly build only, also bg1 and bg2, <n> = life percentage
+
+	; Red Life, drawn under mid and front
+	p1.red.anim = -1
+	p1.red.spr = -1, 0
+	p1.red.offset = 0, 0
+	p1.red.facing = 1
+	p1.red.vfacing = 1
+	p1.red.layerno = 0
+	p1.red.scale = 1.0, 1.0
+	p1.red.angle = 0
+	p1.red.xangle = 0
+	p1.red.yangle = 0
+	p1.red.xshear = 0
+	p1.red.focallength = 2048
+	p1.red.projection = orthographic
+	p1.red.window = 
+	;;p1.red<n>.spr = -1, 0  ; threshold variant, <n> = Red Life value
+
+	; %d is replaced with Red Life, %p with the percentage
+	p1.red.value.font = -1, 0, 0, -1, -1, -1, 255, -1
+	p1.red.value.text = "%d"
+	p1.red.value.offset = 0, 0
+	p1.red.value.facing = 1
+	p1.red.value.vfacing = 1
+	p1.red.value.layerno = 0
+	p1.red.value.scale = 1.0, 1.0
+	p1.red.value.angle = 0
+	p1.red.value.xangle = 0
+	p1.red.value.yangle = 0
+	p1.red.value.xshear = 0
+	p1.red.value.focallength = 2048
+	p1.red.value.projection = orthographic
+	p1.red.value.window = 
+	;;p1.red.value<n>.font = -1, 0  ; threshold variant, <n> = Red Life value
+
+;---------------------------------------------------------------------------
+; [Lifebar] variants: [Turns Lifebar], [Simul Lifebar], [Simul_3P Lifebar],
+; [Simul_4P Lifebar], [Tag Lifebar], [Tag_3P Lifebar], [Tag_4P Lifebar].
+; A missing 3P/4P section uses the section of the same mode, and a missing
+; [Tag Lifebar] uses [Simul Lifebar]. The same applies to [Face] and [Name].
+; Simul and Tag sections read p1 to p8 (_3P sections p1 to p6).
+
+;---------------------------------------------------------------------------
+[Powerbar]
+	; Takes the same parameters in all team variants (see below)
+
+	; 1 draws players 1 and 2 on top of their partners
+	leaderontop = 0
+	; Sound when reaching each power level, level1 to level9.
+	; Accepts a pX. prefix for a different sound per player
+	level1.snd = -1, -1
+	; Sound when power is full. Accepts a pX. prefix
+	levelmax.snd = -1, -1
+
+	p1.pos = 0, 0
+	p1.range.x = 0, 0
+	; Vertical range, for bars that fill vertically
+	p1.range.y = 0, 0
+	; 1 fills the bar by scaling the sprite instead of cropping it
+	p1.scalefill = 0
+	; 1 shows a separate bar for each power level
+	p1.levelbars = 0
+
+	p1.bg0.anim = -1
+	p1.bg0.spr = -1, 0
+	p1.bg0.offset = 0, 0
+	p1.bg0.facing = 1
+	p1.bg0.vfacing = 1
+	p1.bg0.layerno = 0
+	p1.bg0.scale = 1.0, 1.0
+	p1.bg0.angle = 0
+	p1.bg0.xangle = 0
+	p1.bg0.yangle = 0
+	p1.bg0.xshear = 0
+	p1.bg0.focallength = 2048
+	p1.bg0.projection = orthographic
+	p1.bg0.window = 
+
+	p1.bg1.anim = -1
+	p1.bg1.spr = -1, 0
+	p1.bg1.offset = 0, 0
+	p1.bg1.facing = 1
+	p1.bg1.vfacing = 1
+	p1.bg1.layerno = 0
+	p1.bg1.scale = 1.0, 1.0
+	p1.bg1.angle = 0
+	p1.bg1.xangle = 0
+	p1.bg1.yangle = 0
+	p1.bg1.xshear = 0
+	p1.bg1.focallength = 2048
+	p1.bg1.projection = orthographic
+	p1.bg1.window = 
+
+	p1.bg2.anim = -1
+	p1.bg2.spr = -1, 0
+	p1.bg2.offset = 0, 0
+	p1.bg2.facing = 1
+	p1.bg2.vfacing = 1
+	p1.bg2.layerno = 0
+	p1.bg2.scale = 1.0, 1.0
+	p1.bg2.angle = 0
+	p1.bg2.xangle = 0
+	p1.bg2.yangle = 0
+	p1.bg2.xshear = 0
+	p1.bg2.focallength = 2048
+	p1.bg2.projection = orthographic
+	p1.bg2.window = 
+	;;p1.bg0<n>.spr = -1, 0  ; threshold variant, <n> = power, or Max for full power
+	;;p1.bg1<n>.spr = -1, 0  ; nightly build only, also bg2
+
+	p1.mid.anim = -1
+	p1.mid.spr = -1, 0
+	p1.mid.offset = 0, 0
+	p1.mid.facing = 1
+	p1.mid.vfacing = 1
+	p1.mid.layerno = 0
+	p1.mid.scale = 1.0, 1.0
+	p1.mid.angle = 0
+	p1.mid.xangle = 0
+	p1.mid.yangle = 0
+	p1.mid.xshear = 0
+	p1.mid.focallength = 2048
+	p1.mid.projection = orthographic
+	p1.mid.window = 
+
+	p1.front.anim = -1
+	p1.front.spr = -1, 0
+	p1.front.offset = 0, 0
+	p1.front.facing = 1
+	p1.front.vfacing = 1
+	p1.front.layerno = 0
+	p1.front.scale = 1.0, 1.0
+	p1.front.angle = 0
+	p1.front.xangle = 0
+	p1.front.yangle = 0
+	p1.front.xshear = 0
+	p1.front.focallength = 2048
+	p1.front.projection = orthographic
+	p1.front.window = 
+	;;p1.front<n>.spr = -1, 0  ; threshold variant, <n> = power, or Max for full power
+
+	; Drawn over front, fades in as power changes
+	p1.shift.anim = -1
+	p1.shift.spr = -1, 0
+	p1.shift.offset = 0, 0
+	p1.shift.facing = 1
+	p1.shift.vfacing = 1
+	p1.shift.layerno = 0
+	p1.shift.scale = 1.0, 1.0
+	p1.shift.angle = 0
+	p1.shift.xangle = 0
+	p1.shift.yangle = 0
+	p1.shift.xshear = 0
+	p1.shift.focallength = 2048
+	p1.shift.projection = orthographic
+	p1.shift.window = 
+
+	p1.top.anim = -1
+	p1.top.spr = -1, 0
+	p1.top.offset = 0, 0
+	p1.top.facing = 1
+	p1.top.vfacing = 1
+	p1.top.layerno = 0
+	p1.top.scale = 1.0, 1.0
+	p1.top.angle = 0
+	p1.top.xangle = 0
+	p1.top.yangle = 0
+	p1.top.xshear = 0
+	p1.top.focallength = 2048
+	p1.top.projection = orthographic
+	p1.top.window = 
+
+	; Power level counter, %i is replaced with the level
+	p1.counter.font = -1, 0, 0, -1, -1, -1, 255, -1
+	p1.counter.text = "%i"
+	p1.counter.offset = 0, 0
+	p1.counter.facing = 1
+	p1.counter.vfacing = 1
+	p1.counter.layerno = 0
+	p1.counter.scale = 1.0, 1.0
+	p1.counter.angle = 0
+	p1.counter.xangle = 0
+	p1.counter.yangle = 0
+	p1.counter.xshear = 0
+	p1.counter.focallength = 2048
+	p1.counter.projection = orthographic
+	p1.counter.window = 
+	; Power is divided by this for %i
+	p1.counter.format.rounding = 1000
+	;;p1.counter<n>.font = -1, 0  ; threshold variant, <n> = power, or Max for full power
+
+	; %d is replaced with power, %p with the percentage
+	p1.value.font = -1, 0, 0, -1, -1, -1, 255, -1
+	p1.value.text = "%d"
+	p1.value.offset = 0, 0
+	p1.value.facing = 1
+	p1.value.vfacing = 1
+	p1.value.layerno = 0
+	p1.value.scale = 1.0, 1.0
+	p1.value.angle = 0
+	p1.value.xangle = 0
+	p1.value.yangle = 0
+	p1.value.xshear = 0
+	p1.value.focallength = 2048
+	p1.value.projection = orthographic
+	p1.value.window = 
+	; Power is divided by this for %d
+	p1.value.format.power.rounding = 1
+	;;p1.value<n>.font = -1, 0  ; threshold variant, <n> = power, or Max for full power
+
+;---------------------------------------------------------------------------
+; [Powerbar] variants: [Turns Powerbar], [Simul Powerbar], [Simul_3P Powerbar],
+; [Simul_4P Powerbar], [Tag Powerbar], [Tag_3P Powerbar], [Tag_4P Powerbar].
+; A missing 3P/4P section uses the section of the same mode, and a missing
+; Simul, Turns or Tag section uses [Powerbar]. The same applies to [Guardbar]
+; and [Stunbar]. Simul and Tag sections read p1 to p8 (_3P sections p1 to p6).
+
+;---------------------------------------------------------------------------
+[Guardbar]
+	; Shown when Guard Break is enabled in the options
+	; Takes the same parameters in all team variants (see [Powerbar])
+
+	; 1 draws players 1 and 2 on top of their partners
+	leaderontop = 0
+
+	; 1 shows the bar empty when guard points are full
+	p1.invertfill = 0
+	p1.pos = 0, 0
+	p1.range.x = 0, 0
+	; Vertical range, for bars that deplete vertically
+	p1.range.y = 0, 0
+	; 1 depletes the bar by scaling the sprite instead of cropping it
+	p1.scalefill = 0
+
+	p1.bg0.anim = -1
+	p1.bg0.spr = -1, 0
+	p1.bg0.offset = 0, 0
+	p1.bg0.facing = 1
+	p1.bg0.vfacing = 1
+	p1.bg0.layerno = 0
+	p1.bg0.scale = 1.0, 1.0
+	p1.bg0.angle = 0
+	p1.bg0.xangle = 0
+	p1.bg0.yangle = 0
+	p1.bg0.xshear = 0
+	p1.bg0.focallength = 2048
+	p1.bg0.projection = orthographic
+	p1.bg0.window = 
+
+	p1.bg1.anim = -1
+	p1.bg1.spr = -1, 0
+	p1.bg1.offset = 0, 0
+	p1.bg1.facing = 1
+	p1.bg1.vfacing = 1
+	p1.bg1.layerno = 0
+	p1.bg1.scale = 1.0, 1.0
+	p1.bg1.angle = 0
+	p1.bg1.xangle = 0
+	p1.bg1.yangle = 0
+	p1.bg1.xshear = 0
+	p1.bg1.focallength = 2048
+	p1.bg1.projection = orthographic
+	p1.bg1.window = 
+
+	p1.bg2.anim = -1
+	p1.bg2.spr = -1, 0
+	p1.bg2.offset = 0, 0
+	p1.bg2.facing = 1
+	p1.bg2.vfacing = 1
+	p1.bg2.layerno = 0
+	p1.bg2.scale = 1.0, 1.0
+	p1.bg2.angle = 0
+	p1.bg2.xangle = 0
+	p1.bg2.yangle = 0
+	p1.bg2.xshear = 0
+	p1.bg2.focallength = 2048
+	p1.bg2.projection = orthographic
+	p1.bg2.window = 
+
+	p1.mid.anim = -1
+	p1.mid.spr = -1, 0
+	p1.mid.offset = 0, 0
+	p1.mid.facing = 1
+	p1.mid.vfacing = 1
+	p1.mid.layerno = 0
+	p1.mid.scale = 1.0, 1.0
+	p1.mid.angle = 0
+	p1.mid.xangle = 0
+	p1.mid.yangle = 0
+	p1.mid.xshear = 0
+	p1.mid.focallength = 2048
+	p1.mid.projection = orthographic
+	p1.mid.window = 
+
+	p1.front.anim = -1
+	p1.front.spr = -1, 0
+	p1.front.offset = 0, 0
+	p1.front.facing = 1
+	p1.front.vfacing = 1
+	p1.front.layerno = 0
+	p1.front.scale = 1.0, 1.0
+	p1.front.angle = 0
+	p1.front.xangle = 0
+	p1.front.yangle = 0
+	p1.front.xshear = 0
+	p1.front.focallength = 2048
+	p1.front.projection = orthographic
+	p1.front.window = 
+	;;p1.front<n>.spr = -1, 0  ; threshold variant, <n> = guard points percentage
+
+	; Drawn over front, fades in as the value drops
+	p1.shift.anim = -1
+	p1.shift.spr = -1, 0
+	p1.shift.offset = 0, 0
+	p1.shift.facing = 1
+	p1.shift.vfacing = 1
+	p1.shift.layerno = 0
+	p1.shift.scale = 1.0, 1.0
+	p1.shift.angle = 0
+	p1.shift.xangle = 0
+	p1.shift.yangle = 0
+	p1.shift.xshear = 0
+	p1.shift.focallength = 2048
+	p1.shift.projection = orthographic
+	p1.shift.window = 
+
+	p1.top.anim = -1
+	p1.top.spr = -1, 0
+	p1.top.offset = 0, 0
+	p1.top.facing = 1
+	p1.top.vfacing = 1
+	p1.top.layerno = 0
+	p1.top.scale = 1.0, 1.0
+	p1.top.angle = 0
+	p1.top.xangle = 0
+	p1.top.yangle = 0
+	p1.top.xshear = 0
+	p1.top.focallength = 2048
+	p1.top.projection = orthographic
+	p1.top.window = 
+
+	; Range, in percent, in which warn is shown, e.g. 20, 1
+	p1.warn.range = 0, 0
+
+	p1.warn.anim = -1
+	p1.warn.spr = -1, 0
+	p1.warn.offset = 0, 0
+	p1.warn.facing = 1
+	p1.warn.vfacing = 1
+	p1.warn.layerno = 0
+	p1.warn.scale = 1.0, 1.0
+	p1.warn.angle = 0
+	p1.warn.xangle = 0
+	p1.warn.yangle = 0
+	p1.warn.xshear = 0
+	p1.warn.focallength = 2048
+	p1.warn.projection = orthographic
+	p1.warn.window = 
+
+	; %d is replaced with the value, %p with the percentage
+	p1.value.font = -1, 0, 0, -1, -1, -1, 255, -1
+	p1.value.text = "%d"
+	p1.value.offset = 0, 0
+	p1.value.facing = 1
+	p1.value.vfacing = 1
+	p1.value.layerno = 0
+	p1.value.scale = 1.0, 1.0
+	p1.value.angle = 0
+	p1.value.xangle = 0
+	p1.value.yangle = 0
+	p1.value.xshear = 0
+	p1.value.focallength = 2048
+	p1.value.projection = orthographic
+	p1.value.window = 
+	;;p1.value<n>.font = -1, 0  ; threshold variant, <n> = guard points percentage
+
+;---------------------------------------------------------------------------
+[Stunbar]
+	; Shown when Dizzy is enabled in the options
+	; Takes the same parameters in all team variants (see [Powerbar])
+
+	; 1 draws players 1 and 2 on top of their partners
+	leaderontop = 0
+
+	; 1 shows the bar empty when stun points are full
+	p1.invertfill = 0
+	p1.pos = 0, 0
+	p1.range.x = 0, 0
+	; Vertical range, for bars that deplete vertically
+	p1.range.y = 0, 0
+	; 1 depletes the bar by scaling the sprite instead of cropping it
+	p1.scalefill = 0
+
+	p1.bg0.anim = -1
+	p1.bg0.spr = -1, 0
+	p1.bg0.offset = 0, 0
+	p1.bg0.facing = 1
+	p1.bg0.vfacing = 1
+	p1.bg0.layerno = 0
+	p1.bg0.scale = 1.0, 1.0
+	p1.bg0.angle = 0
+	p1.bg0.xangle = 0
+	p1.bg0.yangle = 0
+	p1.bg0.xshear = 0
+	p1.bg0.focallength = 2048
+	p1.bg0.projection = orthographic
+	p1.bg0.window = 
+
+	p1.bg1.anim = -1
+	p1.bg1.spr = -1, 0
+	p1.bg1.offset = 0, 0
+	p1.bg1.facing = 1
+	p1.bg1.vfacing = 1
+	p1.bg1.layerno = 0
+	p1.bg1.scale = 1.0, 1.0
+	p1.bg1.angle = 0
+	p1.bg1.xangle = 0
+	p1.bg1.yangle = 0
+	p1.bg1.xshear = 0
+	p1.bg1.focallength = 2048
+	p1.bg1.projection = orthographic
+	p1.bg1.window = 
+
+	p1.bg2.anim = -1
+	p1.bg2.spr = -1, 0
+	p1.bg2.offset = 0, 0
+	p1.bg2.facing = 1
+	p1.bg2.vfacing = 1
+	p1.bg2.layerno = 0
+	p1.bg2.scale = 1.0, 1.0
+	p1.bg2.angle = 0
+	p1.bg2.xangle = 0
+	p1.bg2.yangle = 0
+	p1.bg2.xshear = 0
+	p1.bg2.focallength = 2048
+	p1.bg2.projection = orthographic
+	p1.bg2.window = 
+
+	p1.mid.anim = -1
+	p1.mid.spr = -1, 0
+	p1.mid.offset = 0, 0
+	p1.mid.facing = 1
+	p1.mid.vfacing = 1
+	p1.mid.layerno = 0
+	p1.mid.scale = 1.0, 1.0
+	p1.mid.angle = 0
+	p1.mid.xangle = 0
+	p1.mid.yangle = 0
+	p1.mid.xshear = 0
+	p1.mid.focallength = 2048
+	p1.mid.projection = orthographic
+	p1.mid.window = 
+
+	p1.front.anim = -1
+	p1.front.spr = -1, 0
+	p1.front.offset = 0, 0
+	p1.front.facing = 1
+	p1.front.vfacing = 1
+	p1.front.layerno = 0
+	p1.front.scale = 1.0, 1.0
+	p1.front.angle = 0
+	p1.front.xangle = 0
+	p1.front.yangle = 0
+	p1.front.xshear = 0
+	p1.front.focallength = 2048
+	p1.front.projection = orthographic
+	p1.front.window = 
+	;;p1.front<n>.spr = -1, 0  ; threshold variant, <n> = stun points percentage
+
+	; Drawn over front, fades in as the value drops
+	p1.shift.anim = -1
+	p1.shift.spr = -1, 0
+	p1.shift.offset = 0, 0
+	p1.shift.facing = 1
+	p1.shift.vfacing = 1
+	p1.shift.layerno = 0
+	p1.shift.scale = 1.0, 1.0
+	p1.shift.angle = 0
+	p1.shift.xangle = 0
+	p1.shift.yangle = 0
+	p1.shift.xshear = 0
+	p1.shift.focallength = 2048
+	p1.shift.projection = orthographic
+	p1.shift.window = 
+
+	p1.top.anim = -1
+	p1.top.spr = -1, 0
+	p1.top.offset = 0, 0
+	p1.top.facing = 1
+	p1.top.vfacing = 1
+	p1.top.layerno = 0
+	p1.top.scale = 1.0, 1.0
+	p1.top.angle = 0
+	p1.top.xangle = 0
+	p1.top.yangle = 0
+	p1.top.xshear = 0
+	p1.top.focallength = 2048
+	p1.top.projection = orthographic
+	p1.top.window = 
+
+	; Range, in percent, in which warn is shown, e.g. 20, 1
+	p1.warn.range = 0, 0
+
+	p1.warn.anim = -1
+	p1.warn.spr = -1, 0
+	p1.warn.offset = 0, 0
+	p1.warn.facing = 1
+	p1.warn.vfacing = 1
+	p1.warn.layerno = 0
+	p1.warn.scale = 1.0, 1.0
+	p1.warn.angle = 0
+	p1.warn.xangle = 0
+	p1.warn.yangle = 0
+	p1.warn.xshear = 0
+	p1.warn.focallength = 2048
+	p1.warn.projection = orthographic
+	p1.warn.window = 
+
+	; %d is replaced with the value, %p with the percentage
+	p1.value.font = -1, 0, 0, -1, -1, -1, 255, -1
+	p1.value.text = "%d"
+	p1.value.offset = 0, 0
+	p1.value.facing = 1
+	p1.value.vfacing = 1
+	p1.value.layerno = 0
+	p1.value.scale = 1.0, 1.0
+	p1.value.angle = 0
+	p1.value.xangle = 0
+	p1.value.yangle = 0
+	p1.value.xshear = 0
+	p1.value.focallength = 2048
+	p1.value.projection = orthographic
+	p1.value.window = 
+	;;p1.value<n>.font = -1, 0  ; threshold variant, <n> = stun points percentage
+
+;---------------------------------------------------------------------------
+[Face]
+	; Takes the same parameters in all team variants (see [Lifebar])
+
+	; 1 draws players 1 and 2 on top of their partners
+	leaderontop = 0
+
+	p1.pos = 0, 0
+
+	p1.bg.anim = -1
+	p1.bg.spr = -1, 0
+	p1.bg.offset = 0, 0
+	p1.bg.facing = 1
+	p1.bg.vfacing = 1
+	p1.bg.layerno = 0
+	p1.bg.scale = 1.0, 1.0
+	p1.bg.angle = 0
+	p1.bg.xangle = 0
+	p1.bg.yangle = 0
+	p1.bg.xshear = 0
+	p1.bg.focallength = 2048
+	p1.bg.projection = orthographic
+	p1.bg.window = 
+
+	p1.bg0.anim = -1
+	p1.bg0.spr = -1, 0
+	p1.bg0.offset = 0, 0
+	p1.bg0.facing = 1
+	p1.bg0.vfacing = 1
+	p1.bg0.layerno = 0
+	p1.bg0.scale = 1.0, 1.0
+	p1.bg0.angle = 0
+	p1.bg0.xangle = 0
+	p1.bg0.yangle = 0
+	p1.bg0.xshear = 0
+	p1.bg0.focallength = 2048
+	p1.bg0.projection = orthographic
+	p1.bg0.window = 
+
+	p1.bg1.anim = -1
+	p1.bg1.spr = -1, 0
+	p1.bg1.offset = 0, 0
+	p1.bg1.facing = 1
+	p1.bg1.vfacing = 1
+	p1.bg1.layerno = 0
+	p1.bg1.scale = 1.0, 1.0
+	p1.bg1.angle = 0
+	p1.bg1.xangle = 0
+	p1.bg1.yangle = 0
+	p1.bg1.xshear = 0
+	p1.bg1.focallength = 2048
+	p1.bg1.projection = orthographic
+	p1.bg1.window = 
+
+	p1.bg2.anim = -1
+	p1.bg2.spr = -1, 0
+	p1.bg2.offset = 0, 0
+	p1.bg2.facing = 1
+	p1.bg2.vfacing = 1
+	p1.bg2.layerno = 0
+	p1.bg2.scale = 1.0, 1.0
+	p1.bg2.angle = 0
+	p1.bg2.xangle = 0
+	p1.bg2.yangle = 0
+	p1.bg2.xshear = 0
+	p1.bg2.focallength = 2048
+	p1.bg2.projection = orthographic
+	p1.bg2.window = 
+
+	p1.face.spr = -1, 0
+	p1.face.offset = 0, 0
+	p1.face.facing = 1
+	p1.face.vfacing = 1
+	p1.face.layerno = 0
+	p1.face.scale = 1.0, 1.0
+	p1.face.angle = 0
+	p1.face.xangle = 0
+	p1.face.yangle = 0
+	p1.face.xshear = 0
+	p1.face.focallength = 2048
+	p1.face.projection = orthographic
+	p1.face.window = 
+	; 0 stops the portrait from using the character's palette
+	p1.face.palshare = 1
+	; 1 applies the character's PalFX to the portrait
+	p1.face.palfxshare = 0
+	; 1 darkens the portrait during SuperPause only when its character is
+	; darkened. 0 always darkens it
+	p1.face.darkenshare = 0
+
+	; Drawn over the portrait of a defeated team member
+	p1.ko.anim = -1
+	p1.ko.spr = -1, 0
+	p1.ko.offset = 0, 0
+	p1.ko.facing = 1
+	p1.ko.vfacing = 1
+	p1.ko.layerno = 0
+	p1.ko.scale = 1.0, 1.0
+	p1.ko.angle = 0
+	p1.ko.xangle = 0
+	p1.ko.yangle = 0
+	p1.ko.xshear = 0
+	p1.ko.focallength = 2048
+	p1.ko.projection = orthographic
+	p1.ko.window = 
+
+	p1.top.anim = -1
+	p1.top.spr = -1, 0
+	p1.top.offset = 0, 0
+	p1.top.facing = 1
+	p1.top.vfacing = 1
+	p1.top.layerno = 0
+	p1.top.scale = 1.0, 1.0
+	p1.top.angle = 0
+	p1.top.xangle = 0
+	p1.top.yangle = 0
+	p1.top.xshear = 0
+	p1.top.focallength = 2048
+	p1.top.projection = orthographic
+	p1.top.window = 
+
+	; Teammates, used in Turns mode
+	p1.teammate.pos = 0, 0
+	p1.teammate.spacing = 0, 0
+	; 1 hides the portraits of defeated teammates
+	p1.teammate.ko.hide = 0
+
+	p1.teammate.bg.anim = -1
+	p1.teammate.bg.spr = -1, 0
+	p1.teammate.bg.offset = 0, 0
+	p1.teammate.bg.facing = 1
+	p1.teammate.bg.vfacing = 1
+	p1.teammate.bg.layerno = 0
+	p1.teammate.bg.scale = 1.0, 1.0
+	p1.teammate.bg.angle = 0
+	p1.teammate.bg.xangle = 0
+	p1.teammate.bg.yangle = 0
+	p1.teammate.bg.xshear = 0
+	p1.teammate.bg.focallength = 2048
+	p1.teammate.bg.projection = orthographic
+	p1.teammate.bg.window = 
+
+	p1.teammate.bg0.anim = -1
+	p1.teammate.bg0.spr = -1, 0
+	p1.teammate.bg0.offset = 0, 0
+	p1.teammate.bg0.facing = 1
+	p1.teammate.bg0.vfacing = 1
+	p1.teammate.bg0.layerno = 0
+	p1.teammate.bg0.scale = 1.0, 1.0
+	p1.teammate.bg0.angle = 0
+	p1.teammate.bg0.xangle = 0
+	p1.teammate.bg0.yangle = 0
+	p1.teammate.bg0.xshear = 0
+	p1.teammate.bg0.focallength = 2048
+	p1.teammate.bg0.projection = orthographic
+	p1.teammate.bg0.window = 
+
+	p1.teammate.bg1.anim = -1
+	p1.teammate.bg1.spr = -1, 0
+	p1.teammate.bg1.offset = 0, 0
+	p1.teammate.bg1.facing = 1
+	p1.teammate.bg1.vfacing = 1
+	p1.teammate.bg1.layerno = 0
+	p1.teammate.bg1.scale = 1.0, 1.0
+	p1.teammate.bg1.angle = 0
+	p1.teammate.bg1.xangle = 0
+	p1.teammate.bg1.yangle = 0
+	p1.teammate.bg1.xshear = 0
+	p1.teammate.bg1.focallength = 2048
+	p1.teammate.bg1.projection = orthographic
+	p1.teammate.bg1.window = 
+
+	p1.teammate.bg2.anim = -1
+	p1.teammate.bg2.spr = -1, 0
+	p1.teammate.bg2.offset = 0, 0
+	p1.teammate.bg2.facing = 1
+	p1.teammate.bg2.vfacing = 1
+	p1.teammate.bg2.layerno = 0
+	p1.teammate.bg2.scale = 1.0, 1.0
+	p1.teammate.bg2.angle = 0
+	p1.teammate.bg2.xangle = 0
+	p1.teammate.bg2.yangle = 0
+	p1.teammate.bg2.xshear = 0
+	p1.teammate.bg2.focallength = 2048
+	p1.teammate.bg2.projection = orthographic
+	p1.teammate.bg2.window = 
+
+	p1.teammate.face.spr = -1, 0
+	p1.teammate.face.offset = 0, 0
+	p1.teammate.face.facing = 1
+	p1.teammate.face.vfacing = 1
+	p1.teammate.face.layerno = 0
+	p1.teammate.face.scale = 1.0, 1.0
+	p1.teammate.face.angle = 0
+	p1.teammate.face.xangle = 0
+	p1.teammate.face.yangle = 0
+	p1.teammate.face.xshear = 0
+	p1.teammate.face.focallength = 2048
+	p1.teammate.face.projection = orthographic
+	p1.teammate.face.window = 
+	; 0 stops teammate portraits from using their character's palette
+	p1.teammate.face.palshare = 1
+
+	p1.teammate.ko.anim = -1
+	p1.teammate.ko.spr = -1, 0
+	p1.teammate.ko.offset = 0, 0
+	p1.teammate.ko.facing = 1
+	p1.teammate.ko.vfacing = 1
+	p1.teammate.ko.layerno = 0
+	p1.teammate.ko.scale = 1.0, 1.0
+	p1.teammate.ko.angle = 0
+	p1.teammate.ko.xangle = 0
+	p1.teammate.ko.yangle = 0
+	p1.teammate.ko.xshear = 0
+	p1.teammate.ko.focallength = 2048
+	p1.teammate.ko.projection = orthographic
+	p1.teammate.ko.window = 
+
+	p1.teammate.top.anim = -1
+	p1.teammate.top.spr = -1, 0
+	p1.teammate.top.offset = 0, 0
+	p1.teammate.top.facing = 1
+	p1.teammate.top.vfacing = 1
+	p1.teammate.top.layerno = 0
+	p1.teammate.top.scale = 1.0, 1.0
+	p1.teammate.top.angle = 0
+	p1.teammate.top.xangle = 0
+	p1.teammate.top.yangle = 0
+	p1.teammate.top.xshear = 0
+	p1.teammate.top.focallength = 2048
+	p1.teammate.top.projection = orthographic
+	p1.teammate.top.window = 
+
+;---------------------------------------------------------------------------
+[Name]
+	; Takes the same parameters in all team variants (see [Lifebar])
+
+	; 1 draws players 1 and 2 on top of their partners
+	leaderontop = 0
+
+	p1.pos = 0, 0
+
+	p1.bg.anim = -1
+	p1.bg.spr = -1, 0
+	p1.bg.offset = 0, 0
+	p1.bg.facing = 1
+	p1.bg.vfacing = 1
+	p1.bg.layerno = 0
+	p1.bg.scale = 1.0, 1.0
+	p1.bg.angle = 0
+	p1.bg.xangle = 0
+	p1.bg.yangle = 0
+	p1.bg.xshear = 0
+	p1.bg.focallength = 2048
+	p1.bg.projection = orthographic
+	p1.bg.window = 
+
+	p1.name.font = -1, 0, 0, -1, -1, -1, 255, -1
+	p1.name.text = 
+	p1.name.offset = 0, 0
+	p1.name.facing = 1
+	p1.name.vfacing = 1
+	p1.name.layerno = 0
+	p1.name.scale = 1.0, 1.0
+	p1.name.angle = 0
+	p1.name.xangle = 0
+	p1.name.yangle = 0
+	p1.name.xshear = 0
+	p1.name.focallength = 2048
+	p1.name.projection = orthographic
+	p1.name.window = 
+
+	p1.top.anim = -1
+	p1.top.spr = -1, 0
+	p1.top.offset = 0, 0
+	p1.top.facing = 1
+	p1.top.vfacing = 1
+	p1.top.layerno = 0
+	p1.top.scale = 1.0, 1.0
+	p1.top.angle = 0
+	p1.top.xangle = 0
+	p1.top.yangle = 0
+	p1.top.xshear = 0
+	p1.top.focallength = 2048
+	p1.top.projection = orthographic
+	p1.top.window = 
+
+	; Teammates, used in Turns mode
+	p1.teammate.pos = 0, 0
+	p1.teammate.spacing = 0, 0
+	; 1 hides the names of defeated teammates
+	p1.teammate.ko.hide = 0
+
+	p1.teammate.bg.anim = -1
+	p1.teammate.bg.spr = -1, 0
+	p1.teammate.bg.offset = 0, 0
+	p1.teammate.bg.facing = 1
+	p1.teammate.bg.vfacing = 1
+	p1.teammate.bg.layerno = 0
+	p1.teammate.bg.scale = 1.0, 1.0
+	p1.teammate.bg.angle = 0
+	p1.teammate.bg.xangle = 0
+	p1.teammate.bg.yangle = 0
+	p1.teammate.bg.xshear = 0
+	p1.teammate.bg.focallength = 2048
+	p1.teammate.bg.projection = orthographic
+	p1.teammate.bg.window = 
+
+	p1.teammate.name.font = -1, 0, 0, -1, -1, -1, 255, -1
+	p1.teammate.name.text = 
+	p1.teammate.name.offset = 0, 0
+	p1.teammate.name.facing = 1
+	p1.teammate.name.vfacing = 1
+	p1.teammate.name.layerno = 0
+	p1.teammate.name.scale = 1.0, 1.0
+	p1.teammate.name.angle = 0
+	p1.teammate.name.xangle = 0
+	p1.teammate.name.yangle = 0
+	p1.teammate.name.xshear = 0
+	p1.teammate.name.focallength = 2048
+	p1.teammate.name.projection = orthographic
+	p1.teammate.name.window = 
+
+;---------------------------------------------------------------------------
+[WinIcon]
+
+	useiconupto = 4
+
+	p1.pos = 0, 0
+	p1.iconoffset = 0, 0
+
+	p1.bg0.anim = -1
+	p1.bg0.spr = -1, 0
+	p1.bg0.offset = 0, 0
+	p1.bg0.facing = 1
+	p1.bg0.vfacing = 1
+	p1.bg0.layerno = 0
+	p1.bg0.scale = 1.0, 1.0
+	p1.bg0.angle = 0
+	p1.bg0.xangle = 0
+	p1.bg0.yangle = 0
+	p1.bg0.xshear = 0
+	p1.bg0.focallength = 2048
+	p1.bg0.projection = orthographic
+	p1.bg0.window = 
+
+	; Shown once wins go over useiconupto, %i is replaced with the win count
+	p1.counter.font = -1, 0, 0, -1, -1, -1, 255, -1
+	p1.counter.text = "%i"
+	p1.counter.offset = 0, 0
+	p1.counter.facing = 1
+	p1.counter.vfacing = 1
+	p1.counter.layerno = 0
+	p1.counter.scale = 1.0, 1.0
+	p1.counter.angle = 0
+	p1.counter.xangle = 0
+	p1.counter.yangle = 0
+	p1.counter.xshear = 0
+	p1.counter.focallength = 2048
+	p1.counter.projection = orthographic
+	p1.counter.window = 
+
+	; Normal attack
+	p1.n.anim = -1
+	p1.n.spr = -1, 0
+	p1.n.offset = 0, 0
+	p1.n.facing = 1
+	p1.n.vfacing = 1
+	p1.n.layerno = 0
+	p1.n.scale = 1.0, 1.0
+	p1.n.angle = 0
+	p1.n.xangle = 0
+	p1.n.yangle = 0
+	p1.n.xshear = 0
+	p1.n.focallength = 2048
+	p1.n.projection = orthographic
+	p1.n.window = 
+
+	; Special attack
+	p1.s.anim = -1
+	p1.s.spr = -1, 0
+	p1.s.offset = 0, 0
+	p1.s.facing = 1
+	p1.s.vfacing = 1
+	p1.s.layerno = 0
+	p1.s.scale = 1.0, 1.0
+	p1.s.angle = 0
+	p1.s.xangle = 0
+	p1.s.yangle = 0
+	p1.s.xshear = 0
+	p1.s.focallength = 2048
+	p1.s.projection = orthographic
+	p1.s.window = 
+
+	; Hyper attack
+	p1.h.anim = -1
+	p1.h.spr = -1, 0
+	p1.h.offset = 0, 0
+	p1.h.facing = 1
+	p1.h.vfacing = 1
+	p1.h.layerno = 0
+	p1.h.scale = 1.0, 1.0
+	p1.h.angle = 0
+	p1.h.xangle = 0
+	p1.h.yangle = 0
+	p1.h.xshear = 0
+	p1.h.focallength = 2048
+	p1.h.projection = orthographic
+	p1.h.window = 
+
+	; Cheese (defeated while guarding)
+	p1.c.anim = -1
+	p1.c.spr = -1, 0
+	p1.c.offset = 0, 0
+	p1.c.facing = 1
+	p1.c.vfacing = 1
+	p1.c.layerno = 0
+	p1.c.scale = 1.0, 1.0
+	p1.c.angle = 0
+	p1.c.xangle = 0
+	p1.c.yangle = 0
+	p1.c.xshear = 0
+	p1.c.focallength = 2048
+	p1.c.projection = orthographic
+	p1.c.window = 
+
+	; Time Over
+	p1.t.anim = -1
+	p1.t.spr = -1, 0
+	p1.t.offset = 0, 0
+	p1.t.facing = 1
+	p1.t.vfacing = 1
+	p1.t.layerno = 0
+	p1.t.scale = 1.0, 1.0
+	p1.t.angle = 0
+	p1.t.xangle = 0
+	p1.t.yangle = 0
+	p1.t.xshear = 0
+	p1.t.focallength = 2048
+	p1.t.projection = orthographic
+	p1.t.window = 
+
+	; Normal throw
+	p1.throw.anim = -1
+	p1.throw.spr = -1, 0
+	p1.throw.offset = 0, 0
+	p1.throw.facing = 1
+	p1.throw.vfacing = 1
+	p1.throw.layerno = 0
+	p1.throw.scale = 1.0, 1.0
+	p1.throw.angle = 0
+	p1.throw.xangle = 0
+	p1.throw.yangle = 0
+	p1.throw.xshear = 0
+	p1.throw.focallength = 2048
+	p1.throw.projection = orthographic
+	p1.throw.window = 
+
+	; Suicide
+	p1.suicide.anim = -1
+	p1.suicide.spr = -1, 0
+	p1.suicide.offset = 0, 0
+	p1.suicide.facing = 1
+	p1.suicide.vfacing = 1
+	p1.suicide.layerno = 0
+	p1.suicide.scale = 1.0, 1.0
+	p1.suicide.angle = 0
+	p1.suicide.xangle = 0
+	p1.suicide.yangle = 0
+	p1.suicide.xshear = 0
+	p1.suicide.focallength = 2048
+	p1.suicide.projection = orthographic
+	p1.suicide.window = 
+
+	; Defeated by a teammate
+	p1.teammate.anim = -1
+	p1.teammate.spr = -1, 0
+	p1.teammate.offset = 0, 0
+	p1.teammate.facing = 1
+	p1.teammate.vfacing = 1
+	p1.teammate.layerno = 0
+	p1.teammate.scale = 1.0, 1.0
+	p1.teammate.angle = 0
+	p1.teammate.xangle = 0
+	p1.teammate.yangle = 0
+	p1.teammate.xshear = 0
+	p1.teammate.focallength = 2048
+	p1.teammate.projection = orthographic
+	p1.teammate.window = 
+
+	; Perfect, drawn over the win type icon
+	p1.perfect.anim = -1
+	p1.perfect.spr = -1, 0
+	p1.perfect.offset = 0, 0
+	p1.perfect.facing = 1
+	p1.perfect.vfacing = 1
+	p1.perfect.layerno = 0
+	p1.perfect.scale = 1.0, 1.0
+	p1.perfect.angle = 0
+	p1.perfect.xangle = 0
+	p1.perfect.yangle = 0
+	p1.perfect.xshear = 0
+	p1.perfect.focallength = 2048
+	p1.perfect.projection = orthographic
+	p1.perfect.window = 
+
+	; Clutch, drawn over the win type icon
+	p1.clutch.anim = -1
+	p1.clutch.spr = -1, 0
+	p1.clutch.offset = 0, 0
+	p1.clutch.facing = 1
+	p1.clutch.vfacing = 1
+	p1.clutch.layerno = 0
+	p1.clutch.scale = 1.0, 1.0
+	p1.clutch.angle = 0
+	p1.clutch.xangle = 0
+	p1.clutch.yangle = 0
+	p1.clutch.xshear = 0
+	p1.clutch.focallength = 2048
+	p1.clutch.projection = orthographic
+	p1.clutch.window = 
+
+	p1.top.anim = -1
+	p1.top.spr = -1, 0
+	p1.top.offset = 0, 0
+	p1.top.facing = 1
+	p1.top.vfacing = 1
+	p1.top.layerno = 0
+	p1.top.scale = 1.0, 1.0
+	p1.top.angle = 0
+	p1.top.xangle = 0
+	p1.top.yangle = 0
+	p1.top.xshear = 0
+	p1.top.focallength = 2048
+	p1.top.projection = orthographic
+	p1.top.window = 
+
+;---------------------------------------------------------------------------
+[Time]
+
+	pos = 0, 0
+	framespercount = 60
+
+	bg.anim = -1
+	bg.spr = -1, 0
+	bg.offset = 0, 0
+	bg.facing = 1
+	bg.vfacing = 1
+	bg.layerno = 0
+	bg.scale = 1.0, 1.0
+	bg.angle = 0
+	bg.xangle = 0
+	bg.yangle = 0
+	bg.xshear = 0
+	bg.focallength = 2048
+	bg.projection = orthographic
+	bg.window = 
+
+	counter.font = -1, 0, 0, -1, -1, -1, 255, -1
+	counter.text = 
+	counter.offset = 0, 0
+	counter.facing = 1
+	counter.vfacing = 1
+	counter.layerno = 0
+	counter.scale = 1.0, 1.0
+	counter.angle = 0
+	counter.xangle = 0
+	counter.yangle = 0
+	counter.xshear = 0
+	counter.focallength = 2048
+	counter.projection = orthographic
+	counter.window = 
+	;;counter<n>.font = -1, 0  ; threshold variant, <n> = seconds left
+
+	top.anim = -1
+	top.spr = -1, 0
+	top.offset = 0, 0
+	top.facing = 1
+	top.vfacing = 1
+	top.layerno = 0
+	top.scale = 1.0, 1.0
+	top.angle = 0
+	top.xangle = 0
+	top.yangle = 0
+	top.xshear = 0
+	top.focallength = 2048
+	top.projection = orthographic
+	top.window = 
+
+;---------------------------------------------------------------------------
+[Combo]
+	; Also accepts the Mugen form without team1./team2. prefixes
+
+	; Decimal places for %p
+	format.decimal.places = 0
+	; Decimal separator for %p
+	format.decimal.separator = 
+
+	team1.pos = 0, 0
+	team1.start.x = 0
+	team1.displaytime = 90
+	; 1 is instant
+	team1.showspeed = 8
+	; Higher is faster
+	team1.hidespeed = 4
+	; 0 stops the counter and text spacing from adjusting automatically
+	team1.autoalign = 1
+
+	team1.bg0.anim = -1
+	team1.bg0.spr = -1, 0
+	team1.bg0.offset = 0, 0
+	team1.bg0.facing = 1
+	team1.bg0.vfacing = 1
+	team1.bg0.layerno = 2
+	team1.bg0.scale = 1.0, 1.0
+	team1.bg0.angle = 0
+	team1.bg0.xangle = 0
+	team1.bg0.yangle = 0
+	team1.bg0.xshear = 0
+	team1.bg0.focallength = 2048
+	team1.bg0.projection = orthographic
+	team1.bg0.window = 
+
+	; %i is replaced with the hit count
+	team1.counter.font = -1, 0, 0, -1, -1, -1, 255, -1
+	team1.counter.text = "%i"
+	team1.counter.offset = 0, 0
+	team1.counter.facing = 1
+	team1.counter.vfacing = 1
+	team1.counter.layerno = 2
+	team1.counter.scale = 1.0, 1.0
+	team1.counter.angle = 0
+	team1.counter.xangle = 0
+	team1.counter.yangle = 0
+	team1.counter.xshear = 0
+	team1.counter.focallength = 2048
+	team1.counter.projection = orthographic
+	team1.counter.window = 
+	;;team1.counter<n>.font = -1, 0  ; threshold variant, <n> = hit count
+
+	; Counter shake, works like EnvShake
+	team1.counter.shake.time = 0
+	; Degrees per tick
+	team1.counter.shake.freq = 60
+	team1.counter.shake.phase = 0
+	; Strength of the position shake
+	team1.counter.shake.ampl = 0
+	; Strength of the size shake, between scale and 1/scale
+	team1.counter.shake.scale = 1.0
+	; Starting direction, in degrees
+	team1.counter.shake.dir = 0
+	; Added to dir each tick
+	team1.counter.shake.diradd = 0
+	; 0 does not fade, 1 fades evenly, above 1 fades faster at first
+	team1.counter.shake.decay = 1.0
+	;;team1.counter.shake = 0  ; deprecated, with counter.time and counter.mult
+
+	; %i is replaced with the hit count, %d with the damage and %p with the
+	; damage percentage. Can be a sprite or animation instead
+	team1.text.font = -1, 0, 0, -1, -1, -1, 255, -1
+	team1.text.text = 
+	team1.text.anim = -1
+	team1.text.spr = -1, 0
+	team1.text.offset = 0, 0
+	team1.text.facing = 1
+	team1.text.vfacing = 1
+	team1.text.layerno = 2
+	team1.text.scale = 1.0, 1.0
+	team1.text.angle = 0
+	team1.text.xangle = 0
+	team1.text.yangle = 0
+	team1.text.xshear = 0
+	team1.text.focallength = 2048
+	team1.text.projection = orthographic
+	team1.text.window = 
+	;;team1.text<n>.font = -1, 0  ; threshold variant, <n> = hit count
+
+	; Text shake, same parameters as counter shake
+	team1.text.shake.time = 0
+	team1.text.shake.freq = 60
+	team1.text.shake.phase = 0
+	team1.text.shake.ampl = 0
+	team1.text.shake.scale = 1.0
+	team1.text.shake.dir = 0
+	team1.text.shake.diradd = 0
+	team1.text.shake.decay = 1.0
+
+	team1.top.anim = -1
+	team1.top.spr = -1, 0
+	team1.top.offset = 0, 0
+	team1.top.facing = 1
+	team1.top.vfacing = 1
+	team1.top.layerno = 2
+	team1.top.scale = 1.0, 1.0
+	team1.top.angle = 0
+	team1.top.xangle = 0
+	team1.top.yangle = 0
+	team1.top.xshear = 0
+	team1.top.focallength = 2048
+	team1.top.projection = orthographic
+	team1.top.window = 
+
+;---------------------------------------------------------------------------
+[Action]
+	; Messages sent by the LifebarAction state controller
+
+	team1.pos = 0, 0
+	; Distance between messages
+	team1.spacing = 0, 0
+	; X position messages slide in from
+	team1.start.x = 0
+	; Messages shown at once. The oldest leaves early when a new one would go over
+	team1.max = 8
+	team1.displaytime = 90
+	; 1 is instant
+	team1.showspeed = 8
+	; Higher is faster
+	team1.hidespeed = 4
+
+	team1.bg.anim = -1
+	team1.bg.spr = -1, 0
+	team1.bg.offset = 0, 0
+	team1.bg.facing = 1
+	team1.bg.vfacing = 1
+	team1.bg.layerno = 2
+	team1.bg.scale = 1.0, 1.0
+	team1.bg.angle = 0
+	team1.bg.xangle = 0
+	team1.bg.yangle = 0
+	team1.bg.xshear = 0
+	team1.bg.focallength = 2048
+	team1.bg.projection = orthographic
+	team1.bg.window = 
+
+	; Layout of the sprite or animation sent by the controller
+	team1.front.offset = 0, 0
+	team1.front.facing = 1
+	team1.front.vfacing = 1
+	team1.front.layerno = 2
+	team1.front.scale = 1.0, 1.0
+	team1.front.angle = 0
+	team1.front.xangle = 0
+	team1.front.yangle = 0
+	team1.front.xshear = 0
+	team1.front.focallength = 2048
+	team1.front.projection = orthographic
+	team1.front.window = 
+
+	team1.text.font = -1, 0, 0, -1, -1, -1, 255, -1
+	team1.text.text = 
+	team1.text.offset = 0, 0
+	team1.text.facing = 1
+	team1.text.vfacing = 1
+	team1.text.layerno = 2
+	team1.text.scale = 1.0, 1.0
+	team1.text.angle = 0
+	team1.text.xangle = 0
+	team1.text.yangle = 0
+	team1.text.xshear = 0
+	team1.text.focallength = 2048
+	team1.text.projection = orthographic
+	team1.text.window = 
+
+;---------------------------------------------------------------------------
+[Round]
+	; match.wins and match.maxdrawgames are ignored: the in-game options set them
+
+	pos = 0, 0
+	start.waittime = 30
+	ctrl.time = 30
+	; Ticks between the round announcement and the fight call
+	callfight.time = 60
+
+	round.time = 0
+	round.sndtime = 0
+
+	; round1 to round9
+	round1.snd = -1, 0
+	round1.font = -1, 0, 0, -1, -1, -1, 255, -1
+	round1.text = 
+	round1.anim = -1
+	round1.spr = -1, 0
+	round1.offset = 0, 0
+	round1.facing = 1
+	round1.vfacing = 1
+	round1.layerno = 2
+	round1.scale = 1.0, 1.0
+	round1.angle = 0
+	round1.xangle = 0
+	round1.yangle = 0
+	round1.xshear = 0
+	round1.focallength = 2048
+	round1.projection = orthographic
+	round1.window = 
+	round1.displaytime = -2
+
+	; snd also plays when no roundX.snd matches the current round
+	round.default.snd = -1, 0
+	round.default.font = -1, 0, 0, -1, -1, -1, 255, -1
+	round.default.text = 
+	round.default.anim = -1
+	round.default.spr = -1, 0
+	round.default.offset = 0, 0
+	round.default.facing = 1
+	round.default.vfacing = 1
+	round.default.layerno = 2
+	round.default.scale = 1.0, 1.0
+	round.default.angle = 0
+	round.default.xangle = 0
+	round.default.yangle = 0
+	round.default.xshear = 0
+	round.default.focallength = 2048
+	round.default.projection = orthographic
+	round.default.window = 
+	round.default.displaytime = -2
+
+	; Drawn above round.default and roundX
+	round.default.top.anim = -1
+	round.default.top.spr = -1, 0
+	round.default.top.offset = 0, 0
+	round.default.top.facing = 1
+	round.default.top.vfacing = 1
+	round.default.top.layerno = 2
+	round.default.top.scale = 1.0, 1.0
+	round.default.top.angle = 0
+	round.default.top.xangle = 0
+	round.default.top.yangle = 0
+	round.default.top.xshear = 0
+	round.default.top.focallength = 2048
+	round.default.top.projection = orthographic
+	round.default.top.window = 
+
+	; bg0 to bg31, drawn under the element
+	round.default.bg0.anim = -1
+	round.default.bg0.spr = -1, 0
+	round.default.bg0.offset = 0, 0
+	round.default.bg0.facing = 1
+	round.default.bg0.vfacing = 1
+	round.default.bg0.layerno = 2
+	round.default.bg0.scale = 1.0, 1.0
+	round.default.bg0.angle = 0
+	round.default.bg0.xangle = 0
+	round.default.bg0.yangle = 0
+	round.default.bg0.xshear = 0
+	round.default.bg0.focallength = 2048
+	round.default.bg0.projection = orthographic
+	round.default.bg0.window = 
+
+	; Used instead of roundX when the match has one round
+	round.single.snd = -1, 0
+	round.single.font = -1, 0, 0, -1, -1, -1, 255, -1
+	round.single.text = 
+	round.single.anim = -1
+	round.single.spr = -1, 0
+	round.single.offset = 0, 0
+	round.single.facing = 1
+	round.single.vfacing = 1
+	round.single.layerno = 2
+	round.single.scale = 1.0, 1.0
+	round.single.angle = 0
+	round.single.xangle = 0
+	round.single.yangle = 0
+	round.single.xshear = 0
+	round.single.focallength = 2048
+	round.single.projection = orthographic
+	round.single.window = 
+	round.single.displaytime = -2
+
+	round.single.top.anim = -1
+	round.single.top.spr = -1, 0
+	round.single.top.offset = 0, 0
+	round.single.top.facing = 1
+	round.single.top.vfacing = 1
+	round.single.top.layerno = 2
+	round.single.top.scale = 1.0, 1.0
+	round.single.top.angle = 0
+	round.single.top.xangle = 0
+	round.single.top.yangle = 0
+	round.single.top.xshear = 0
+	round.single.top.focallength = 2048
+	round.single.top.projection = orthographic
+	round.single.top.window = 
+
+	; bg0 to bg31
+	round.single.bg0.anim = -1
+	round.single.bg0.spr = -1, 0
+	round.single.bg0.offset = 0, 0
+	round.single.bg0.facing = 1
+	round.single.bg0.vfacing = 1
+	round.single.bg0.layerno = 2
+	round.single.bg0.scale = 1.0, 1.0
+	round.single.bg0.angle = 0
+	round.single.bg0.xangle = 0
+	round.single.bg0.yangle = 0
+	round.single.bg0.xshear = 0
+	round.single.bg0.focallength = 2048
+	round.single.bg0.projection = orthographic
+	round.single.bg0.window = 
+
+	; Used instead of roundX in the final round
+	round.final.snd = -1, 0
+	round.final.font = -1, 0, 0, -1, -1, -1, 255, -1
+	round.final.text = 
+	round.final.anim = -1
+	round.final.spr = -1, 0
+	round.final.offset = 0, 0
+	round.final.facing = 1
+	round.final.vfacing = 1
+	round.final.layerno = 2
+	round.final.scale = 1.0, 1.0
+	round.final.angle = 0
+	round.final.xangle = 0
+	round.final.yangle = 0
+	round.final.xshear = 0
+	round.final.focallength = 2048
+	round.final.projection = orthographic
+	round.final.window = 
+	round.final.displaytime = -2
+
+	round.final.top.anim = -1
+	round.final.top.spr = -1, 0
+	round.final.top.offset = 0, 0
+	round.final.top.facing = 1
+	round.final.top.vfacing = 1
+	round.final.top.layerno = 2
+	round.final.top.scale = 1.0, 1.0
+	round.final.top.angle = 0
+	round.final.top.xangle = 0
+	round.final.top.yangle = 0
+	round.final.top.xshear = 0
+	round.final.top.focallength = 2048
+	round.final.top.projection = orthographic
+	round.final.top.window = 
+
+	; bg0 to bg31
+	round.final.bg0.anim = -1
+	round.final.bg0.spr = -1, 0
+	round.final.bg0.offset = 0, 0
+	round.final.bg0.facing = 1
+	round.final.bg0.vfacing = 1
+	round.final.bg0.layerno = 2
+	round.final.bg0.scale = 1.0, 1.0
+	round.final.bg0.angle = 0
+	round.final.bg0.xangle = 0
+	round.final.bg0.yangle = 0
+	round.final.bg0.xshear = 0
+	round.final.bg0.focallength = 2048
+	round.final.bg0.projection = orthographic
+	round.final.bg0.window = 
+
+	fight.time = 0
+	fight.sndtime = 0
+
+	fight.snd = -1, 0
+	fight.font = -1, 0, 0, -1, -1, -1, 255, -1
+	fight.text = 
+	fight.anim = -1
+	fight.spr = -1, 0
+	fight.offset = 0, 0
+	fight.facing = 1
+	fight.vfacing = 1
+	fight.layerno = 2
+	fight.scale = 1.0, 1.0
+	fight.angle = 0
+	fight.xangle = 0
+	fight.yangle = 0
+	fight.xshear = 0
+	fight.focallength = 2048
+	fight.projection = orthographic
+	fight.window = 
+	fight.displaytime = -2
+
+	fight.top.anim = -1
+	fight.top.spr = -1, 0
+	fight.top.offset = 0, 0
+	fight.top.facing = 1
+	fight.top.vfacing = 1
+	fight.top.layerno = 2
+	fight.top.scale = 1.0, 1.0
+	fight.top.angle = 0
+	fight.top.xangle = 0
+	fight.top.yangle = 0
+	fight.top.xshear = 0
+	fight.top.focallength = 2048
+	fight.top.projection = orthographic
+	fight.top.window = 
+
+	; bg0 to bg31
+	fight.bg0.anim = -1
+	fight.bg0.spr = -1, 0
+	fight.bg0.offset = 0, 0
+	fight.bg0.facing = 1
+	fight.bg0.vfacing = 1
+	fight.bg0.layerno = 2
+	fight.bg0.scale = 1.0, 1.0
+	fight.bg0.angle = 0
+	fight.bg0.xangle = 0
+	fight.bg0.yangle = 0
+	fight.bg0.xshear = 0
+	fight.bg0.focallength = 2048
+	fight.bg0.projection = orthographic
+	fight.bg0.window = 
+
+	ko.time = 0
+	ko.sndtime = 0
+
+	ko.snd = -1, 0
+	ko.font = -1, 0, 0, -1, -1, -1, 255, -1
+	ko.text = 
+	ko.anim = -1
+	ko.spr = -1, 0
+	ko.offset = 0, 0
+	ko.facing = 1
+	ko.vfacing = 1
+	ko.layerno = 1
+	ko.scale = 1.0, 1.0
+	ko.angle = 0
+	ko.xangle = 0
+	ko.yangle = 0
+	ko.xshear = 0
+	ko.focallength = 2048
+	ko.projection = orthographic
+	ko.window = 
+	ko.displaytime = -2
+
+	ko.top.anim = -1
+	ko.top.spr = -1, 0
+	ko.top.offset = 0, 0
+	ko.top.facing = 1
+	ko.top.vfacing = 1
+	ko.top.layerno = 1
+	ko.top.scale = 1.0, 1.0
+	ko.top.angle = 0
+	ko.top.xangle = 0
+	ko.top.yangle = 0
+	ko.top.xshear = 0
+	ko.top.focallength = 2048
+	ko.top.projection = orthographic
+	ko.top.window = 
+
+	; bg0 to bg31
+	ko.bg0.anim = -1
+	ko.bg0.spr = -1, 0
+	ko.bg0.offset = 0, 0
+	ko.bg0.facing = 1
+	ko.bg0.vfacing = 1
+	ko.bg0.layerno = 2
+	ko.bg0.scale = 1.0, 1.0
+	ko.bg0.angle = 0
+	ko.bg0.xangle = 0
+	ko.bg0.yangle = 0
+	ko.bg0.xshear = 0
+	ko.bg0.focallength = 2048
+	ko.bg0.projection = orthographic
+	ko.bg0.window = 
+
+	; Defaults to ko.time
+	dko.time = 0
+	; Defaults to ko.sndtime
+	dko.sndtime = 0
+	; 1 also shows the draw announcement after a Double KO
+	dko.showdraw = 0
+
+	dko.snd = -1, 0
+	dko.font = -1, 0, 0, -1, -1, -1, 255, -1
+	dko.text = 
+	dko.anim = -1
+	dko.spr = -1, 0
+	dko.offset = 0, 0
+	dko.facing = 1
+	dko.vfacing = 1
+	dko.layerno = 1
+	dko.scale = 1.0, 1.0
+	dko.angle = 0
+	dko.xangle = 0
+	dko.yangle = 0
+	dko.xshear = 0
+	dko.focallength = 2048
+	dko.projection = orthographic
+	dko.window = 
+	dko.displaytime = -2
+
+	dko.top.anim = -1
+	dko.top.spr = -1, 0
+	dko.top.offset = 0, 0
+	dko.top.facing = 1
+	dko.top.vfacing = 1
+	dko.top.layerno = 1
+	dko.top.scale = 1.0, 1.0
+	dko.top.angle = 0
+	dko.top.xangle = 0
+	dko.top.yangle = 0
+	dko.top.xshear = 0
+	dko.top.focallength = 2048
+	dko.top.projection = orthographic
+	dko.top.window = 
+
+	; bg0 to bg31
+	dko.bg0.anim = -1
+	dko.bg0.spr = -1, 0
+	dko.bg0.offset = 0, 0
+	dko.bg0.facing = 1
+	dko.bg0.vfacing = 1
+	dko.bg0.layerno = 2
+	dko.bg0.scale = 1.0, 1.0
+	dko.bg0.angle = 0
+	dko.bg0.xangle = 0
+	dko.bg0.yangle = 0
+	dko.bg0.xshear = 0
+	dko.bg0.focallength = 2048
+	dko.bg0.projection = orthographic
+	dko.bg0.window = 
+
+	; Defaults to ko.time
+	to.time = 0
+	; Defaults to ko.sndtime
+	to.sndtime = 0
+
+	to.snd = -1, 0
+	to.font = -1, 0, 0, -1, -1, -1, 255, -1
+	to.text = 
+	to.anim = -1
+	to.spr = -1, 0
+	to.offset = 0, 0
+	to.facing = 1
+	to.vfacing = 1
+	to.layerno = 1
+	to.scale = 1.0, 1.0
+	to.angle = 0
+	to.xangle = 0
+	to.yangle = 0
+	to.xshear = 0
+	to.focallength = 2048
+	to.projection = orthographic
+	to.window = 
+	to.displaytime = -2
+
+	to.top.anim = -1
+	to.top.spr = -1, 0
+	to.top.offset = 0, 0
+	to.top.facing = 1
+	to.top.vfacing = 1
+	to.top.layerno = 1
+	to.top.scale = 1.0, 1.0
+	to.top.angle = 0
+	to.top.xangle = 0
+	to.top.yangle = 0
+	to.top.xshear = 0
+	to.top.focallength = 2048
+	to.top.projection = orthographic
+	to.top.window = 
+
+	; bg0 to bg31
+	to.bg0.anim = -1
+	to.bg0.spr = -1, 0
+	to.bg0.offset = 0, 0
+	to.bg0.facing = 1
+	to.bg0.vfacing = 1
+	to.bg0.layerno = 2
+	to.bg0.scale = 1.0, 1.0
+	to.bg0.angle = 0
+	to.bg0.xangle = 0
+	to.bg0.yangle = 0
+	to.bg0.xshear = 0
+	to.bg0.focallength = 2048
+	to.bg0.projection = orthographic
+	to.bg0.window = 
+
+	slow.time = 60
+	; Game speed during the KO slowdown
+	slow.speed = 0.25
+	; Ticks at the end of slow.time to return to normal speed.
+	; Defaults to 75% of slow.time
+	slow.fadetime = 45
+
+	over.hittime = 10
+	over.waittime = 45
+	over.wintime = 45
+	over.time = 210
+	; Ticks before players are forced into their win or lose states
+	over.forcewintime = 900
+
+	win.time = 0
+	win.sndtime = 0
+
+	; win is used for teams of 1, win2 for 2, win3 for 3 and win4 for 4 or more.
+	; win3 and win4 fall back to win2. All accept a p1. or p2. prefix
+	; for the winning side, e.g. p1.win.text
+	win.snd = -1, 0
+	win.font = -1, 0, 0, -1, -1, -1, 255, -1
+	win.text = 
+	win.anim = -1
+	win.spr = -1, 0
+	win.offset = 0, 0
+	win.facing = 1
+	win.vfacing = 1
+	win.layerno = 1
+	win.scale = 1.0, 1.0
+	win.angle = 0
+	win.xangle = 0
+	win.yangle = 0
+	win.xshear = 0
+	win.focallength = 2048
+	win.projection = orthographic
+	win.window = 
+	win.displaytime = -2
+
+	win.top.anim = -1
+	win.top.spr = -1, 0
+	win.top.offset = 0, 0
+	win.top.facing = 1
+	win.top.vfacing = 1
+	win.top.layerno = 1
+	win.top.scale = 1.0, 1.0
+	win.top.angle = 0
+	win.top.xangle = 0
+	win.top.yangle = 0
+	win.top.xshear = 0
+	win.top.focallength = 2048
+	win.top.projection = orthographic
+	win.top.window = 
+
+	; bg0 to bg31
+	win.bg0.anim = -1
+	win.bg0.spr = -1, 0
+	win.bg0.offset = 0, 0
+	win.bg0.facing = 1
+	win.bg0.vfacing = 1
+	win.bg0.layerno = 1
+	win.bg0.scale = 1.0, 1.0
+	win.bg0.angle = 0
+	win.bg0.xangle = 0
+	win.bg0.yangle = 0
+	win.bg0.xshear = 0
+	win.bg0.focallength = 2048
+	win.bg0.projection = orthographic
+	win.bg0.window = 
+
+	win2.snd = -1, 0
+	win2.font = -1, 0, 0, -1, -1, -1, 255, -1
+	win2.text = 
+	win2.anim = -1
+	win2.spr = -1, 0
+	win2.offset = 0, 0
+	win2.facing = 1
+	win2.vfacing = 1
+	win2.layerno = 1
+	win2.scale = 1.0, 1.0
+	win2.angle = 0
+	win2.xangle = 0
+	win2.yangle = 0
+	win2.xshear = 0
+	win2.focallength = 2048
+	win2.projection = orthographic
+	win2.window = 
+	win2.displaytime = -2
+
+	win2.top.anim = -1
+	win2.top.spr = -1, 0
+	win2.top.offset = 0, 0
+	win2.top.facing = 1
+	win2.top.vfacing = 1
+	win2.top.layerno = 1
+	win2.top.scale = 1.0, 1.0
+	win2.top.angle = 0
+	win2.top.xangle = 0
+	win2.top.yangle = 0
+	win2.top.xshear = 0
+	win2.top.focallength = 2048
+	win2.top.projection = orthographic
+	win2.top.window = 
+
+	; bg0 to bg31, same for win3 and win4
+	win2.bg0.anim = -1
+	win2.bg0.spr = -1, 0
+	win2.bg0.offset = 0, 0
+	win2.bg0.facing = 1
+	win2.bg0.vfacing = 1
+	win2.bg0.layerno = 1
+	win2.bg0.scale = 1.0, 1.0
+	win2.bg0.angle = 0
+	win2.bg0.xangle = 0
+	win2.bg0.yangle = 0
+	win2.bg0.xshear = 0
+	win2.bg0.focallength = 2048
+	win2.bg0.projection = orthographic
+	win2.bg0.window = 
+
+	; Used instead of win when the CPU-controlled side wins.
+	; Accepts the same suffixes (ai.win2 to ai.win4), prefixes and layers as win
+	ai.win.snd = -1, 0
+	ai.win.font = -1, 0, 0, -1, -1, -1, 255, -1
+	ai.win.text = 
+	ai.win.anim = -1
+	ai.win.spr = -1, 0
+	ai.win.offset = 0, 0
+	ai.win.facing = 1
+	ai.win.vfacing = 1
+	ai.win.layerno = 1
+	ai.win.scale = 1.0, 1.0
+	ai.win.angle = 0
+	ai.win.xangle = 0
+	ai.win.yangle = 0
+	ai.win.xshear = 0
+	ai.win.focallength = 2048
+	ai.win.projection = orthographic
+	ai.win.window = 
+	ai.win.displaytime = -2
+
+	ai.win.top.anim = -1
+	ai.win.top.spr = -1, 0
+	ai.win.top.offset = 0, 0
+	ai.win.top.facing = 1
+	ai.win.top.vfacing = 1
+	ai.win.top.layerno = 1
+	ai.win.top.scale = 1.0, 1.0
+	ai.win.top.angle = 0
+	ai.win.top.xangle = 0
+	ai.win.top.yangle = 0
+	ai.win.top.xshear = 0
+	ai.win.top.focallength = 2048
+	ai.win.top.projection = orthographic
+	ai.win.top.window = 
+
+	; bg0 to bg31
+	ai.win.bg0.anim = -1
+	ai.win.bg0.spr = -1, 0
+	ai.win.bg0.offset = 0, 0
+	ai.win.bg0.facing = 1
+	ai.win.bg0.vfacing = 1
+	ai.win.bg0.layerno = 1
+	ai.win.bg0.scale = 1.0, 1.0
+	ai.win.bg0.angle = 0
+	ai.win.bg0.xangle = 0
+	ai.win.bg0.yangle = 0
+	ai.win.bg0.xshear = 0
+	ai.win.bg0.focallength = 2048
+	ai.win.bg0.projection = orthographic
+	ai.win.bg0.window = 
+
+	; Used instead of win when a player beats the CPU-controlled side.
+	; Accepts the same suffixes, prefixes and layers as win
+	ai.lose.snd = -1, 0
+	ai.lose.font = -1, 0, 0, -1, -1, -1, 255, -1
+	ai.lose.text = 
+	ai.lose.anim = -1
+	ai.lose.spr = -1, 0
+	ai.lose.offset = 0, 0
+	ai.lose.facing = 1
+	ai.lose.vfacing = 1
+	ai.lose.layerno = 1
+	ai.lose.scale = 1.0, 1.0
+	ai.lose.angle = 0
+	ai.lose.xangle = 0
+	ai.lose.yangle = 0
+	ai.lose.xshear = 0
+	ai.lose.focallength = 2048
+	ai.lose.projection = orthographic
+	ai.lose.window = 
+	ai.lose.displaytime = -2
+
+	ai.lose.top.anim = -1
+	ai.lose.top.spr = -1, 0
+	ai.lose.top.offset = 0, 0
+	ai.lose.top.facing = 1
+	ai.lose.top.vfacing = 1
+	ai.lose.top.layerno = 1
+	ai.lose.top.scale = 1.0, 1.0
+	ai.lose.top.angle = 0
+	ai.lose.top.xangle = 0
+	ai.lose.top.yangle = 0
+	ai.lose.top.xshear = 0
+	ai.lose.top.focallength = 2048
+	ai.lose.top.projection = orthographic
+	ai.lose.top.window = 
+
+	; bg0 to bg31
+	ai.lose.bg0.anim = -1
+	ai.lose.bg0.spr = -1, 0
+	ai.lose.bg0.offset = 0, 0
+	ai.lose.bg0.facing = 1
+	ai.lose.bg0.vfacing = 1
+	ai.lose.bg0.layerno = 1
+	ai.lose.bg0.scale = 1.0, 1.0
+	ai.lose.bg0.angle = 0
+	ai.lose.bg0.xangle = 0
+	ai.lose.bg0.yangle = 0
+	ai.lose.bg0.xshear = 0
+	ai.lose.bg0.focallength = 2048
+	ai.lose.bg0.projection = orthographic
+	ai.lose.bg0.window = 
+
+	draw.snd = -1, 0
+	draw.font = -1, 0, 0, -1, -1, -1, 255, -1
+	draw.text = 
+	draw.anim = -1
+	draw.spr = -1, 0
+	draw.offset = 0, 0
+	draw.facing = 1
+	draw.vfacing = 1
+	draw.layerno = 1
+	draw.scale = 1.0, 1.0
+	draw.angle = 0
+	draw.xangle = 0
+	draw.yangle = 0
+	draw.xshear = 0
+	draw.focallength = 2048
+	draw.projection = orthographic
+	draw.window = 
+	draw.displaytime = -2
+
+	draw.top.anim = -1
+	draw.top.spr = -1, 0
+	draw.top.offset = 0, 0
+	draw.top.facing = 1
+	draw.top.vfacing = 1
+	draw.top.layerno = 1
+	draw.top.scale = 1.0, 1.0
+	draw.top.angle = 0
+	draw.top.xangle = 0
+	draw.top.yangle = 0
+	draw.top.xshear = 0
+	draw.top.focallength = 2048
+	draw.top.projection = orthographic
+	draw.top.window = 
+
+	; bg0 to bg31
+	draw.bg0.anim = -1
+	draw.bg0.spr = -1, 0
+	draw.bg0.offset = 0, 0
+	draw.bg0.facing = 1
+	draw.bg0.vfacing = 1
+	draw.bg0.layerno = 1
+	draw.bg0.scale = 1.0, 1.0
+	draw.bg0.angle = 0
+	draw.bg0.xangle = 0
+	draw.bg0.yangle = 0
+	draw.bg0.xshear = 0
+	draw.bg0.focallength = 2048
+	draw.bg0.projection = orthographic
+	draw.bg0.window = 
+
+	; Win type announcements: p1. or p2. (winning side), then the win type:
+	; n (normal), s (special), h (hyper), c (cheese), t (Time Over), throw,
+	; suicide, teammate, perfect, clutch. Each takes the parameters below
+
+	p1.n.pos = 0, 0
+	p1.n.time = 0
+	p1.n.displaytime = 0
+	p1.n.snd = -1, 0
+	; Defaults to the value of time
+	p1.n.sndtime = 0
+
+	p1.n.text.font = -1, 0, 0, -1, -1, -1, 255, -1
+	p1.n.text.text = 
+	p1.n.text.offset = 0, 0
+	p1.n.text.facing = 1
+	p1.n.text.vfacing = 1
+	p1.n.text.layerno = 0
+	p1.n.text.scale = 1.0, 1.0
+	p1.n.text.angle = 0
+	p1.n.text.xangle = 0
+	p1.n.text.yangle = 0
+	p1.n.text.xshear = 0
+	p1.n.text.focallength = 2048
+	p1.n.text.projection = orthographic
+	p1.n.text.window = 
+
+	p1.n.bg.anim = -1
+	p1.n.bg.spr = -1, 0
+	p1.n.bg.offset = 0, 0
+	p1.n.bg.facing = 1
+	p1.n.bg.vfacing = 1
+	p1.n.bg.layerno = 0
+	p1.n.bg.scale = 1.0, 1.0
+	p1.n.bg.angle = 0
+	p1.n.bg.xangle = 0
+	p1.n.bg.yangle = 0
+	p1.n.bg.xshear = 0
+	p1.n.bg.focallength = 2048
+	p1.n.bg.projection = orthographic
+	p1.n.bg.window = 
+
+	; Life percentage below which a win counts as clutch
+	clutch.threshold = 10
+
+	fadein.time = 30
+	fadein.col = 0, 0, 0
+	; Played instead of the plain fade
+	fadein.anim = -1
+	fadein.snd = -1, 0
+	; Extends over.time if longer
+	fadeout.time = 30
+	fadeout.col = 0, 0, 0
+	; Played instead of the plain fade
+	fadeout.anim = -1
+	fadeout.snd = -1, 0
+	; Fade when the intro is skipped. The whole effect lasts twice as long
+	shutter.time = 15
+	shutter.col = 0, 0, 0
+
+;---------------------------------------------------------------------------
+[AILevel]
+	; Difficulty level of CPU-controlled players
+
+	format.decimal.places = 0
+	format.decimal.separator = .
+
+	p1.pos = 0, 0
+	;;p1.enabled.<mode> = 0  ; 1 shows it in that game mode
+
+	p1.bg.anim = -1
+	p1.bg.spr = -1, 0
+	p1.bg.offset = 0, 0
+	p1.bg.facing = 1
+	p1.bg.vfacing = 1
+	p1.bg.layerno = 0
+	p1.bg.scale = 1.0, 1.0
+	p1.bg.angle = 0
+	p1.bg.xangle = 0
+	p1.bg.yangle = 0
+	p1.bg.xshear = 0
+	p1.bg.focallength = 2048
+	p1.bg.projection = orthographic
+	p1.bg.window = 
+
+	; %s is replaced with the level (1 to 8), %p with the percentage
+	p1.text.font = -1, 0, 0, -1, -1, -1, 255, -1
+	p1.text.text = 
+	p1.text.offset = 0, 0
+	p1.text.facing = 1
+	p1.text.vfacing = 1
+	p1.text.layerno = 0
+	p1.text.scale = 1.0, 1.0
+	p1.text.angle = 0
+	p1.text.xangle = 0
+	p1.text.yangle = 0
+	p1.text.xshear = 0
+	p1.text.focallength = 2048
+	p1.text.projection = orthographic
+	p1.text.window = 
+
+	p1.top.anim = -1
+	p1.top.spr = -1, 0
+	p1.top.offset = 0, 0
+	p1.top.facing = 1
+	p1.top.vfacing = 1
+	p1.top.layerno = 0
+	p1.top.scale = 1.0, 1.0
+	p1.top.angle = 0
+	p1.top.xangle = 0
+	p1.top.yangle = 0
+	p1.top.xshear = 0
+	p1.top.focallength = 2048
+	p1.top.projection = orthographic
+	p1.top.window = 
+
+;---------------------------------------------------------------------------
+[Match]
+	; Match number, e.g. in Survival
+
+	pos = 0, 0
+	;;enabled.<mode> = 0  ; 1 shows it in that game mode
+
+	bg.anim = -1
+	bg.spr = -1, 0
+	bg.offset = 0, 0
+	bg.facing = 1
+	bg.vfacing = 1
+	bg.layerno = 0
+	bg.scale = 1.0, 1.0
+	bg.angle = 0
+	bg.xangle = 0
+	bg.yangle = 0
+	bg.xshear = 0
+	bg.focallength = 2048
+	bg.projection = orthographic
+	bg.window = 
+
+	; %s is replaced with the match number
+	text.font = -1, 0, 0, -1, -1, -1, 255, -1
+	text.text = 
+	text.offset = 0, 0
+	text.facing = 1
+	text.vfacing = 1
+	text.layerno = 0
+	text.scale = 1.0, 1.0
+	text.angle = 0
+	text.xangle = 0
+	text.yangle = 0
+	text.xshear = 0
+	text.focallength = 2048
+	text.projection = orthographic
+	text.window = 
+
+	top.anim = -1
+	top.spr = -1, 0
+	top.offset = 0, 0
+	top.facing = 1
+	top.vfacing = 1
+	top.layerno = 0
+	top.scale = 1.0, 1.0
+	top.angle = 0
+	top.xangle = 0
+	top.yangle = 0
+	top.xshear = 0
+	top.focallength = 2048
+	top.projection = orthographic
+	top.window = 
+
+;---------------------------------------------------------------------------
+[Mode]
+	; Elements shown in one game mode only. <mode> is a string returned by the
+	; GameMode trigger, e.g. arcade.pos
+
+	<mode>.pos = 0, 0
+
+	<mode>.bg.anim = -1
+	<mode>.bg.spr = -1, 0
+	<mode>.bg.offset = 0, 0
+	<mode>.bg.facing = 1
+	<mode>.bg.vfacing = 1
+	<mode>.bg.layerno = 0
+	<mode>.bg.scale = 1.0, 1.0
+	<mode>.bg.angle = 0
+	<mode>.bg.xangle = 0
+	<mode>.bg.yangle = 0
+	<mode>.bg.xshear = 0
+	<mode>.bg.focallength = 2048
+	<mode>.bg.projection = orthographic
+	<mode>.bg.window = 
+
+	<mode>.text.font = -1, 0, 0, -1, -1, -1, 255, -1
+	<mode>.text.text = 
+	<mode>.text.offset = 0, 0
+	<mode>.text.facing = 1
+	<mode>.text.vfacing = 1
+	<mode>.text.layerno = 0
+	<mode>.text.scale = 1.0, 1.0
+	<mode>.text.angle = 0
+	<mode>.text.xangle = 0
+	<mode>.text.yangle = 0
+	<mode>.text.xshear = 0
+	<mode>.text.focallength = 2048
+	<mode>.text.projection = orthographic
+	<mode>.text.window = 
+
+	<mode>.top.anim = -1
+	<mode>.top.spr = -1, 0
+	<mode>.top.offset = 0, 0
+	<mode>.top.facing = 1
+	<mode>.top.vfacing = 1
+	<mode>.top.layerno = 0
+	<mode>.top.scale = 1.0, 1.0
+	<mode>.top.angle = 0
+	<mode>.top.xangle = 0
+	<mode>.top.yangle = 0
+	<mode>.top.xshear = 0
+	<mode>.top.focallength = 2048
+	<mode>.top.projection = orthographic
+	<mode>.top.window = 
+
+;---------------------------------------------------------------------------
+[Score]
+
+	; Pads the score with leading zeros to this many digits
+	format.integer.pad = 0
+	; Thousands separator
+	format.integer.separator = 
+	format.decimal.places = 0
+	format.decimal.separator = .
+	; Lowest score shown
+	score.min = 0
+	; Highest score shown
+	score.max = 0
+
+	p1.pos = 0, 0
+	;;p1.enabled.<mode> = 0  ; 1 shows it in that game mode
+
+	p1.bg.anim = -1
+	p1.bg.spr = -1, 0
+	p1.bg.offset = 0, 0
+	p1.bg.facing = 1
+	p1.bg.vfacing = 1
+	p1.bg.layerno = 0
+	p1.bg.scale = 1.0, 1.0
+	p1.bg.angle = 0
+	p1.bg.xangle = 0
+	p1.bg.yangle = 0
+	p1.bg.xshear = 0
+	p1.bg.focallength = 2048
+	p1.bg.projection = orthographic
+	p1.bg.window = 
+
+	; %s is replaced with the score
+	p1.text.font = -1, 0, 0, -1, -1, -1, 255, -1
+	p1.text.text = 
+	p1.text.offset = 0, 0
+	p1.text.facing = 1
+	p1.text.vfacing = 1
+	p1.text.layerno = 0
+	p1.text.scale = 1.0, 1.0
+	p1.text.angle = 0
+	p1.text.xangle = 0
+	p1.text.yangle = 0
+	p1.text.xshear = 0
+	p1.text.focallength = 2048
+	p1.text.projection = orthographic
+	p1.text.window = 
+
+	p1.top.anim = -1
+	p1.top.spr = -1, 0
+	p1.top.offset = 0, 0
+	p1.top.facing = 1
+	p1.top.vfacing = 1
+	p1.top.layerno = 0
+	p1.top.scale = 1.0, 1.0
+	p1.top.angle = 0
+	p1.top.xangle = 0
+	p1.top.yangle = 0
+	p1.top.xshear = 0
+	p1.top.focallength = 2048
+	p1.top.projection = orthographic
+	p1.top.window = 
+
+;---------------------------------------------------------------------------
+[Timer]
+	; Elapsed time, e.g. in Time Attack
+
+	pos = 0, 0
+	;;enabled.<mode> = 0  ; 1 shows it in that game mode
+
+	bg.anim = -1
+	bg.spr = -1, 0
+	bg.offset = 0, 0
+	bg.facing = 1
+	bg.vfacing = 1
+	bg.layerno = 0
+	bg.scale = 1.0, 1.0
+	bg.angle = 0
+	bg.xangle = 0
+	bg.yangle = 0
+	bg.xshear = 0
+	bg.focallength = 2048
+	bg.projection = orthographic
+	bg.window = 
+
+	; %m is replaced with minutes, %s with seconds, %x with milliseconds
+	text.font = -1, 0, 0, -1, -1, -1, 255, -1
+	text.text = 
+	text.offset = 0, 0
+	text.facing = 1
+	text.vfacing = 1
+	text.layerno = 0
+	text.scale = 1.0, 1.0
+	text.angle = 0
+	text.xangle = 0
+	text.yangle = 0
+	text.xshear = 0
+	text.focallength = 2048
+	text.projection = orthographic
+	text.window = 
+
+	top.anim = -1
+	top.spr = -1, 0
+	top.offset = 0, 0
+	top.facing = 1
+	top.vfacing = 1
+	top.layerno = 0
+	top.scale = 1.0, 1.0
+	top.angle = 0
+	top.xangle = 0
+	top.yangle = 0
+	top.xshear = 0
+	top.focallength = 2048
+	top.projection = orthographic
+	top.window = 
+
+;---------------------------------------------------------------------------
+[WinCount]
+	; Number of wins, e.g. in Versus
+
+	p1.pos = 0, 0
+	;;p1.enabled.<mode> = 0  ; 1 shows it in that game mode
+
+	p1.bg.anim = -1
+	p1.bg.spr = -1, 0
+	p1.bg.offset = 0, 0
+	p1.bg.facing = 1
+	p1.bg.vfacing = 1
+	p1.bg.layerno = 0
+	p1.bg.scale = 1.0, 1.0
+	p1.bg.angle = 0
+	p1.bg.xangle = 0
+	p1.bg.yangle = 0
+	p1.bg.xshear = 0
+	p1.bg.focallength = 2048
+	p1.bg.projection = orthographic
+	p1.bg.window = 
+
+	; %s is replaced with the win count
+	p1.text.font = -1, 0, 0, -1, -1, -1, 255, -1
+	p1.text.text = 
+	p1.text.offset = 0, 0
+	p1.text.facing = 1
+	p1.text.vfacing = 1
+	p1.text.layerno = 0
+	p1.text.scale = 1.0, 1.0
+	p1.text.angle = 0
+	p1.text.xangle = 0
+	p1.text.yangle = 0
+	p1.text.xshear = 0
+	p1.text.focallength = 2048
+	p1.text.projection = orthographic
+	p1.text.window = 
+
+	p1.top.anim = -1
+	p1.top.spr = -1, 0
+	p1.top.offset = 0, 0
+	p1.top.facing = 1
+	p1.top.vfacing = 1
+	p1.top.layerno = 0
+	p1.top.scale = 1.0, 1.0
+	p1.top.angle = 0
+	p1.top.xangle = 0
+	p1.top.yangle = 0
+	p1.top.xshear = 0
+	p1.top.focallength = 2048
+	p1.top.projection = orthographic
+	p1.top.window = 
