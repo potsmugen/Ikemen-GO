@@ -1,6 +1,6 @@
 This page lists what Ikemen GO adds to or changes in the lifebar file (`fight.def`), also called the fight screen. For everything inherited from M.U.G.E.N, see the [merged Ikemen GO and M.U.G.E.N documentation](https://potsmugen.github.io/ikemen-merged-docs/).
 
-Working examples: `data/fight.def` (240p) and `data/mugen1/fight.def` (720p).
+Every parameter, with its default value, is listed in `data/fight.base.def`. Working examples: `data/fight.def` (240p) and `data/mugen1/fight.def` (720p).
 
 # <a name="common"></a><a name="existing_all">Common parameters</a>
 
@@ -484,14 +484,14 @@ round.single.snd = 0, 11
 
 `round.default`, `round.final`, `fight`, `ko`, `dko`, `to`, `draw`, `win`, `win2`, `win3` and `win4` accept extra layers:
 
-**_element_.bg0 to _element_.bg32** (element)
+**_element_.bg0 to _element_.bg31** (element)
 Drawn under the element. `layerno` works, so a layer can go behind or in front of the players.
 
 **_element_.top** (element)
 Drawn above the element.
 
 These layers have no `displaytime`. They disappear with their element, or when the fight is called.
-Drawing order, using `fight` as an example: `fight.bg0` … `fight.bg32`, `fight`, `fight.top`. For `round.default`, `roundX` is drawn between `round.default` and `round.default.top`.
+Drawing order, using `fight` as an example: `fight.bg0` ... `fight.bg31`, `fight`, `fight.top`. For `round.default`, `roundX` is drawn between `round.default` and `round.default.top`.
 
 ### <a name="existing_round_callfight">Time before the fight starts</a>
 

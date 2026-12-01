@@ -31,6 +31,7 @@ data/*
 !data/common1.cns.zss
 !data/demo.zss
 !data/dizzy.zss
+!data/fight.base.def
 !data/functions.zss
 !data/guardbreak.zss
 !data/score.zss
