@@ -25,6 +25,7 @@ chars/*
 data/big/*
 data/*
 !data/action.zss
+!data/ai.zss
 !data/common.air
 !data/common.cmd
 !data/common.const
