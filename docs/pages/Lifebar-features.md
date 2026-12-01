@@ -1,6 +1,6 @@
 Note: This wiki may use "Lifebar" and "Fight Screen" interchangeably.
 
-# <a name="existing">Changes to existing sections</a>
+# <a name="common">Common parameters</a>
 
 ## <a name="existing_all">*(all sections)*</a>
 
@@ -82,6 +82,42 @@ Specifies the amount of horizontal shearing to apply to the element, text elemen
 ```ini
 p1.front.xshear = -.4
 ```
+
+# <a name="sections"></a><a name="existing"></a><a name="new">fight.def sections</a>
+
+## <a name="new_action">[Action]</a>
+
+Definition parameters for displaying text/sprites/anims messages called by [LifebarAction](State-controllers-(new).md#new_lifebaraction) state controller.
+
+Supported parameters: (in all cases *teamX* refers to team side - *team1* / *team2*)
+* `teamX.pos`: coords to show
+* `teamX.max`: maximum number of simultaneous messages
+* `teamX.spacing`: x, y spacing between messages
+* `teamX.start.x`: starting x-coords
+* `teamX.bg`: message background element spr/anim assignment, layout settings (offset, facing, vfacing, layerno, scale, angle, window)
+* `teamX.front.offset`: offset used by spr/anim called via sctrl
+* `teamX.front.scale`: scale used  by spr/anim called via sctrl
+* `teamX.text`: followed by usual suffixes to control font and text layout settings (offset, facing, layerno, scale, window)
+* `teamX.displaytime`: time to show text
+* `teamX.showspeed`: message showing up speed (1 = instant)
+* `teamX.hidespeed`: message hiding speed (the larger value, the faster speed)
+
+Refer to *data/fight.def* (240p) and *data/mugen1/fight.def* (720p) files for a working example.
+
+## <a name="new_ailevel">[AILevel]</a>
+
+Displays the difficulty level when the player is controlled by the CPU. Supported parameters:
+
+* `pX.pos`
+* `pX.bg`: spr/anim assignment, layout settings (offset, facing, vfacing, layerno, scale, angle, window)
+* `pX.text`: followed by usual suffixes to control font, displayed string, and text layout settings (offset, facing, layerno, scale, window)
+  `pX.text.text` element that adjusts the displayed string, accepts following variables:
+  `%s` = AI level value (from 1 to 8), `%p`= AI level displayed as percentage of the max value
+* `format.decimal.places`: to how many decimal places should the AI level be rounded to (0 means no decimal point will be shown at all)
+* `format.decimal.separator`: what symbol should be used to separate decimal points of the value
+* `pX.enabled.modeName`: set to 1 to enable rendering this element in particular game mode (default: 0)
+
+Where `pX` is p1 and/or p2, depending on team side. `modeName` should be changed to one of the strings returned by [GameMode](Triggers-(new).md#new_gamemode) trigger.
 
 ## <a name="existing_combo">[Combo]</a>
 
@@ -185,6 +221,36 @@ Enabling this parameter inverts the drawing order of the members of the team, th
 ### <a name="existing_files_commonfx">CommonFx</a>
 
 `fx1 / fx2 / fx3`: common fx file declaration. These parameters work like [CommonFX from config.json](Miscellaneous-info.md#common_fx).
+
+## <a name="new_guardbar">[Guardbar]</a>
+
+Controls guard bar rendering if `Guard Break` is enabled in the ingame options. The supported parameters are mostly the same as `[Lifebar]`. In addition it supports the following parameter:
+
+* `pX.invertfill`: a value of 1 will reverse how the bar works, making it empty when the player's points are full, and full when the points are 0.
+
+*Example:*
+
+```ini
+[Guardbar]
+p1.pos = 266, 61
+p1.range.x = -6, -120
+p1.invertfill = 0
+p1.bg0.anim = 90
+p1.bg0.offset = -6, 5
+p1.bg0.layerno = 0
+p1.bg1.spr = 91, 0
+p1.bg1.layerno = 0
+p1.front.spr = 92, 0
+p1.front.offset = -6, 5
+p1.front.layerno = 0
+p1.warn.range = 0, 0
+p1.warn.spr = 95, 0
+p1.warn.palfx.sinadd = 128, 128, 128, 10
+p1.warn.palfx.mul = 256, 128, 128
+p1.warn.palfx.sinmul = 0, 128, 128, 10
+p1.warn.offset = -63, 2
+p1.warn.layerno = 0
+```
 
 ## <a name="existing_info">[Info]</a>
 
@@ -306,6 +372,27 @@ spr / anim added like this replaces default *red* element, if red life value is 
 * `mid.steps`: mid value decreasing steps (default: 8)
 * `pX.scalefill`: allows bars to deplete by scaling the sprite itself instead of cropping it (default: 0)
 * `px.range.y`: defines a vertical range for the bar, allowing it to deplete vertically when used instead of range.x
+
+## <a name="new_match">[Match]</a>
+
+Controls match number element rendering (used by default in modes like Survival, VS 100 Kumite, Boss Rush). Supported parameters:
+* `pos`: x, y coordinates
+* `bg`: spr/anim assignment, layout settings (offset, facing, vfacing, layerno, scale, angle, window)
+* `text`: followed by usual suffixes to control font, displayed string, and text layout settings (offset, facing, layerno, scale, window)
+`text.text` element that adjusts the displayed string, accepts following variables:
+  `%s` = match number
+* `enabled.modeName`: set to 1 to enable rendering this element in particular game mode (default: 0)
+
+Where `modeName` should be changed to one of the strings returned by [GameMode](Triggers-(new).md#new_gamemode) trigger.
+
+## <a name="new_mode">[Mode]</a>
+
+Allows to render lifebar element that should be unique for particular game mode. Supported parameters:
+* `modeName.pos`: x, y coordinates
+* `modeName.bg`: spr/anim assignment, layout settings (offset, facing, vfacing, layerno, scale, angle, window)
+* `modeName.text`: followed by usual suffixes to control font, displayed string, and text layout settings (offset, facing, layerno, scale, window)
+
+Where `modeName` prefix should be changed to one of the strings returned by [GameMode](Triggers-(new).md#new_gamemode) trigger.
 
 ## <a name="existing_name">[Name] *(all variants)*</a>
 
@@ -611,17 +698,55 @@ ai.lose.displaytime = 540
 ai.lose.snd = 3, 0
 ```
 
-## <a name="existing_simulface">[Simul Face]</a>
+## <a name="new_score">[Score]</a>
 
-### <a name="existing_simulface_8">Up to 8 faces for simul mode</a>
+Controls score counter element rendering (used by default in modes like Arcade, Score Challenge). Supported parameters:
 
-Support for `p5`, `p6`, `p7`, `p8` parameters assignment in existing [Simul Face] section.
+* `pX.pos`: x, y coordinates
+* `pX.bg`: spr/anim assignment, layout settings (offset, facing, vfacing, layerno, scale, angle, window)
+* `pX.text`: followed by usual suffixes to control font, displayed string, and text layout settings (offset, facing, layerno, scale, window)
+  `pX.text.text` element that adjusts the displayed string, accepts following variables:
+  `%s` = score value
+* `pX.enabled.modeName`: set to 1 to enable rendering this element in particular game mode (default: 0)
 
-## <a name="existing_simulname">[Simul Name]</a>
+Where `pX` is p1 and/or p2, depending on team side. `modeName` should be changed to one of the strings returned by [GameMode](Triggers-(new).md#new_gamemode) trigger.
 
-### <a name="existing_simulname_8">Up to 8 names for simul mode</a>
+* `format.integer.pad`: integer left padding (leading zeros)
+* `format.integer.separator`: what symbol should be used as thousands separator (none by default)
+* `format.decimal.places`: to how many decimal places should the score be rounded to (0 means no decimal point will be shown at all, even if score is added with floating point)
+* `format.decimal.separator`: what symbol should be used to separate decimal points of the value
 
-Support for `p5`, `p6`, `p7`, `p8` parameters assignment in existing [Simul Name] section.
+## <a name="new_stunbar">[Stunbar]</a>
+
+Controls stun (dizzy) bar rendering if `Dizzy` is enabled in the ingame options. The supported parameters are mostly the same as `[Lifebar]`. In addition it supports the following parameters:
+
+* `pX.invertfill`: a value of 1 will reverse how the bar works, making it empty when the player's points are full, and full when the points are 0.
+
+Note: Up until Ikemen GO 0.99 the equivalent of `pX.invertfill = 1` was hardcoded.
+
+*Example:*
+
+```ini
+[Stunbar]
+p1.pos = 390, 61
+p1.range.x = -6, -120
+p1.invertfill = 0
+p1.bg0.anim = 90
+p1.bg0.offset = -6, 5
+p1.bg0.layerno = 0
+p1.bg1.spr = 91, 0
+p1.bg1.layerno = 0
+p1.front.spr = 93, 0
+p1.front.offset = -6, 5
+p1.front.layerno = 0
+p1.warn.range = 0, 0
+p1.warn.spr = 96, 0
+p1.warn.palfx.sinadd = 128, 128, 128, 10
+p1.warn.palfx.mul = 256, 128, 128
+p1.warn.palfx.sinmul = 0, 128, 128, 10
+p1.warn.offset = -63, 2
+p1.warn.layerno = 0
+```
 
 ## <a name="existing_time">[Time]</a>
 
@@ -633,27 +758,31 @@ Support for `p5`, `p6`, `p7`, `p8` parameters assignment in existing [Simul Name
 
 font assigned like this replaces default *counter.font* element, if round time is higher or equals the *\<time_value\>*. For example *counter10.font* means that counter element will use this font if round time is equal or greater than 10s, otherwise default *counter.font* element is used. There can be multiple font assignments with extra value (no hard limits).
 
-## <a name="existing_turnsface">[Turns Face]</a>
+## <a name="new_timer">[Timer]</a>
 
-### <a name="existing_turnsface_teammates">Teammates faces</a>
+Controls timer element rendering (used by default in modes like Time Attack and Time Challenge). Supported parameters:
 
-* `pX.teammate.ko.hide`: if set to 1, hide the portrait of a defeated teammate. Defaults to 0.
+* `pos`: x, y coordinates
+* `bg`: spr/anim assignment, layout settings (offset, facing, vfacing, layerno, scale, angle, window)
+* `text`: followed by usual suffixes to control font, displayed string, and text layout settings (offset, facing, layerno, scale, window)
+  `text.text` element that adjusts the displayed string, accepts following variables:
+   `%m` = minutes, `%s` = seconds, `%x` = milliseconds
+* `enabled.modeName`: set to 1 to enable rendering this element in particular game mode (default: 0)
 
-### <a name="existing_turnsface_palshare">Teammates palette share</a>
+where `modeName` should be changed to one of the strings returned by [GameMode](Triggers-(new).md#new_gamemode) trigger.
 
-`pX.teammate.face.palshare`: Enables displaying the teammate portraits with their respective selected colors. Defaults to 1.
+## <a name="new_wincount">[WinCount]</a>
 
-## <a name="existing_turnsname">[Turns Name]</a>
+Controls win counter element rendering (used by default in Versus type modes). Supported parameters:
 
-### <a name="existing_turnsname_teammates">Teammates names</a>
+* `pX.pos`: x, y coordinates
+* `pX.bg`: spr/anim assignment, layout settings (offset, facing, vfacing, layerno, scale, angle, window)
+* `pX.text`: followed by usual suffixes to control font, displayed string, and text layout settings (offset, facing, layerno, scale, window)
+  `pX.text.text` element that adjusts the displayed string, accepts following variables:
+  `%s` = win value
+* `pX.enabled.modeName`: set to 1 to enable rendering this element in particular game mode (default: 0)
 
-Additional parameters for displaying turns mode teammates names. Defeated teammates names are not rendered.
-
-* `pX.teammate.pos`
-* `pX.teammate.bg`: spr/anim assignment, layout settings (offset, facing, vfacing, layerno, scale, angle, window)
-* `pX.teammate.ko.hide`: if set to 1, hide the name of a defeated teammate. Defaults to 0.
-* `pX.teammate.name`: followed by usual suffixes to control font and text layout settings (offset, facing, layerno, scale, window)
-* `pX.teammate.spacing`: x, y spacing between teammate names
+Where `pX` is p1 and/or p2, depending on team side. `modeName` should be changed to one of the strings returned by [GameMode](Triggers-(new).md#new_gamemode) trigger.
 
 ## <a name="existing_winicon">[WinIcon]</a>
 
@@ -676,110 +805,14 @@ p2.clutch.spr = 108,0
 p2.clutch.scale = 0.5,0.5
 ```
 
-# <a name="new">New lifebar DEF file sections</a>
+# <a name="variants">Team mode variants</a>
 
-## <a name="new_action">[Action]</a>
+## <a name="existing_simulface">[Simul Face]</a>
 
-Definition parameters for displaying text/sprites/anims messages called by [LifebarAction](State-controllers-(new).md#new_lifebaraction) state controller.
+### <a name="existing_simulface_8">Up to 8 faces for simul mode</a>
 
-Supported parameters: (in all cases *teamX* refers to team side - *team1* / *team2*)
-* `teamX.pos`: coords to show
-* `teamX.max`: maximum number of simultaneous messages
-* `teamX.spacing`: x, y spacing between messages
-* `teamX.start.x`: starting x-coords
-* `teamX.bg`: message background element spr/anim assignment, layout settings (offset, facing, vfacing, layerno, scale, angle, window)
-* `teamX.front.offset`: offset used by spr/anim called via sctrl
-* `teamX.front.scale`: scale used  by spr/anim called via sctrl
-* `teamX.text`: followed by usual suffixes to control font and text layout settings (offset, facing, layerno, scale, window)
-* `teamX.displaytime`: time to show text
-* `teamX.showspeed`: message showing up speed (1 = instant)
-* `teamX.hidespeed`: message hiding speed (the larger value, the faster speed)
+Support for `p5`, `p6`, `p7`, `p8` parameters assignment in existing [Simul Face] section.
 
-Refer to *data/fight.def* (240p) and *data/mugen1/fight.def* (720p) files for a working example.
-
-## <a name="new_ailevel">[AILevel]</a>
-
-Displays the difficulty level when the player is controlled by the CPU. Supported parameters:
-
-* `pX.pos`
-* `pX.bg`: spr/anim assignment, layout settings (offset, facing, vfacing, layerno, scale, angle, window)
-* `pX.text`: followed by usual suffixes to control font, displayed string, and text layout settings (offset, facing, layerno, scale, window)
-  `pX.text.text` element that adjusts the displayed string, accepts following variables:
-  `%s` = AI level value (from 1 to 8), `%p`= AI level displayed as percentage of the max value
-* `format.decimal.places`: to how many decimal places should the AI level be rounded to (0 means no decimal point will be shown at all)
-* `format.decimal.separator`: what symbol should be used to separate decimal points of the value
-* `pX.enabled.modeName`: set to 1 to enable rendering this element in particular game mode (default: 0)
-
-Where `pX` is p1 and/or p2, depending on team side. `modeName` should be changed to one of the strings returned by [GameMode](Triggers-(new).md#new_gamemode) trigger.
-
-## <a name="new_guardbar">[Guardbar]</a>
-
-Controls guard bar rendering if `Guard Break` is enabled in the ingame options. The supported parameters are mostly the same as `[Lifebar]`. In addition it supports the following parameter:
-
-* `pX.invertfill`: a value of 1 will reverse how the bar works, making it empty when the player's points are full, and full when the points are 0.
-
-*Example:*
-
-```ini
-[Guardbar]
-p1.pos = 266, 61
-p1.range.x = -6, -120
-p1.invertfill = 0
-p1.bg0.anim = 90
-p1.bg0.offset = -6, 5
-p1.bg0.layerno = 0
-p1.bg1.spr = 91, 0
-p1.bg1.layerno = 0
-p1.front.spr = 92, 0
-p1.front.offset = -6, 5
-p1.front.layerno = 0
-p1.warn.range = 0, 0
-p1.warn.spr = 95, 0
-p1.warn.palfx.sinadd = 128, 128, 128, 10
-p1.warn.palfx.mul = 256, 128, 128
-p1.warn.palfx.sinmul = 0, 128, 128, 10
-p1.warn.offset = -63, 2
-p1.warn.layerno = 0
-```
-
-## <a name="new_match">[Match]</a>
-
-Controls match number element rendering (used by default in modes like Survival, VS 100 Kumite, Boss Rush). Supported parameters:
-* `pos`: x, y coordinates
-* `bg`: spr/anim assignment, layout settings (offset, facing, vfacing, layerno, scale, angle, window)
-* `text`: followed by usual suffixes to control font, displayed string, and text layout settings (offset, facing, layerno, scale, window)
-`text.text` element that adjusts the displayed string, accepts following variables:
-  `%s` = match number
-* `enabled.modeName`: set to 1 to enable rendering this element in particular game mode (default: 0)
-
-Where `modeName` should be changed to one of the strings returned by [GameMode](Triggers-(new).md#new_gamemode) trigger.
-
-## <a name="new_mode">[Mode]</a>
-
-Allows to render lifebar element that should be unique for particular game mode. Supported parameters:
-* `modeName.pos`: x, y coordinates
-* `modeName.bg`: spr/anim assignment, layout settings (offset, facing, vfacing, layerno, scale, angle, window)
-* `modeName.text`: followed by usual suffixes to control font, displayed string, and text layout settings (offset, facing, layerno, scale, window)
-
-Where `modeName` prefix should be changed to one of the strings returned by [GameMode](Triggers-(new).md#new_gamemode) trigger.
-
-## <a name="new_score">[Score]</a>
-
-Controls score counter element rendering (used by default in modes like Arcade, Score Challenge). Supported parameters:
-
-* `pX.pos`: x, y coordinates
-* `pX.bg`: spr/anim assignment, layout settings (offset, facing, vfacing, layerno, scale, angle, window)
-* `pX.text`: followed by usual suffixes to control font, displayed string, and text layout settings (offset, facing, layerno, scale, window)
-  `pX.text.text` element that adjusts the displayed string, accepts following variables:
-  `%s` = score value
-* `pX.enabled.modeName`: set to 1 to enable rendering this element in particular game mode (default: 0)
-
-Where `pX` is p1 and/or p2, depending on team side. `modeName` should be changed to one of the strings returned by [GameMode](Triggers-(new).md#new_gamemode) trigger.
-
-* `format.integer.pad`: integer left padding (leading zeros)
-* `format.integer.separator`: what symbol should be used as thousands separator (none by default)
-* `format.decimal.places`: to how many decimal places should the score be rounded to (0 means no decimal point will be shown at all, even if score is added with floating point)
-* `format.decimal.separator`: what symbol should be used to separate decimal points of the value
 ## <a name="new_simul3pface">[Simul_3P Face]</a>
 
 Face layout for simul team mode consisting of 3 players, replacing [Simul Face], if present.
@@ -795,6 +828,12 @@ Lifebar layout for simul team mode consisting of 3 players, replacing [Simul Lif
 ## <a name="new_simul4plifebar">[Simul_4P Lifebar]</a>
 
 Lifebar layout for simul team mode consisting of at least 4 players, replacing [Simul Lifebar], if present.
+
+## <a name="existing_simulname">[Simul Name]</a>
+
+### <a name="existing_simulname_8">Up to 8 names for simul mode</a>
+
+Support for `p5`, `p6`, `p7`, `p8` parameters assignment in existing [Simul Name] section.
 
 ## <a name="new_simul3pname">[Simul_3P Name]</a>
 
@@ -839,38 +878,6 @@ Stunbar layout for simul team mode consisting of 3 players, replacing [Simul Stu
 ## <a name="new_simul4pstunbar">[Simul_4P Stunbar]</a>
 
 Stunbar layout for simul team mode consisting of at least 4 players, replacing [Simul Stunbar], if present.
-
-## <a name="new_stunbar">[Stunbar]</a>
-
-Controls stun (dizzy) bar rendering if `Dizzy` is enabled in the ingame options. The supported parameters are mostly the same as `[Lifebar]`. In addition it supports the following parameters:
-
-* `pX.invertfill`: a value of 1 will reverse how the bar works, making it empty when the player's points are full, and full when the points are 0.
-
-Note: Up until Ikemen GO 0.99 the equivalent of `pX.invertfill = 1` was hardcoded.
-
-*Example:*
-
-```ini
-[Stunbar]
-p1.pos = 390, 61
-p1.range.x = -6, -120
-p1.invertfill = 0
-p1.bg0.anim = 90
-p1.bg0.offset = -6, 5
-p1.bg0.layerno = 0
-p1.bg1.spr = 91, 0
-p1.bg1.layerno = 0
-p1.front.spr = 93, 0
-p1.front.offset = -6, 5
-p1.front.layerno = 0
-p1.warn.range = 0, 0
-p1.warn.spr = 96, 0
-p1.warn.palfx.sinadd = 128, 128, 128, 10
-p1.warn.palfx.mul = 256, 128, 128
-p1.warn.palfx.sinmul = 0, 128, 128, 10
-p1.warn.offset = -63, 2
-p1.warn.layerno = 0
-```
 
 ## <a name="new_tagface">[Tag Face]</a>
 
@@ -944,6 +951,28 @@ Stunbar layout for tag team mode consisting of 3 players, replacing [Tag Stunbar
 
 Stunbar layout for tag team mode consisting of at least 4 players, replacing [Tag Stunbar], if present.
 
+## <a name="existing_turnsface">[Turns Face]</a>
+
+### <a name="existing_turnsface_teammates">Teammates faces</a>
+
+* `pX.teammate.ko.hide`: if set to 1, hide the portrait of a defeated teammate. Defaults to 0.
+
+### <a name="existing_turnsface_palshare">Teammates palette share</a>
+
+`pX.teammate.face.palshare`: Enables displaying the teammate portraits with their respective selected colors. Defaults to 1.
+
+## <a name="existing_turnsname">[Turns Name]</a>
+
+### <a name="existing_turnsname_teammates">Teammates names</a>
+
+Additional parameters for displaying turns mode teammates names. Defeated teammates names are not rendered.
+
+* `pX.teammate.pos`
+* `pX.teammate.bg`: spr/anim assignment, layout settings (offset, facing, vfacing, layerno, scale, angle, window)
+* `pX.teammate.ko.hide`: if set to 1, hide the name of a defeated teammate. Defaults to 0.
+* `pX.teammate.name`: followed by usual suffixes to control font and text layout settings (offset, facing, layerno, scale, window)
+* `pX.teammate.spacing`: x, y spacing between teammate names
+
 ## <a name="new_turnspowerbar">[Turns Powerbar]</a>
 
 Powerbar layout for turns team mode, replacing [Powerbar], if present.
@@ -955,29 +984,3 @@ Guardbar layout for turns team mode, replacing [Guardbar], if present.
 ## <a name="new_turnsstunbar">[Turns Stunbar]</a>
 
 Stunbar layout for turns team mode, replacing [Stunbar], if present.
-
-## <a name="new_timer">[Timer]</a>
-
-Controls timer element rendering (used by default in modes like Time Attack and Time Challenge). Supported parameters:
-
-* `pos`: x, y coordinates
-* `bg`: spr/anim assignment, layout settings (offset, facing, vfacing, layerno, scale, angle, window)
-* `text`: followed by usual suffixes to control font, displayed string, and text layout settings (offset, facing, layerno, scale, window)
-  `text.text` element that adjusts the displayed string, accepts following variables:
-   `%m` = minutes, `%s` = seconds, `%x` = milliseconds
-* `enabled.modeName`: set to 1 to enable rendering this element in particular game mode (default: 0)
-
-where `modeName` should be changed to one of the strings returned by [GameMode](Triggers-(new).md#new_gamemode) trigger.
-
-## <a name="new_wincount">[WinCount]</a>
-
-Controls win counter element rendering (used by default in Versus type modes). Supported parameters:
-
-* `pX.pos`: x, y coordinates
-* `pX.bg`: spr/anim assignment, layout settings (offset, facing, vfacing, layerno, scale, angle, window)
-* `pX.text`: followed by usual suffixes to control font, displayed string, and text layout settings (offset, facing, layerno, scale, window)
-  `pX.text.text` element that adjusts the displayed string, accepts following variables:
-  `%s` = win value
-* `pX.enabled.modeName`: set to 1 to enable rendering this element in particular game mode (default: 0)
-
-Where `pX` is p1 and/or p2, depending on team side. `modeName` should be changed to one of the strings returned by [GameMode](Triggers-(new).md#new_gamemode) trigger.
