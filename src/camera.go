@@ -307,9 +307,13 @@ func (c *Camera) StageViewArea() (left, right, top, bottom float32) {
 	above := c.GroundLevel()
 	below := float32(sys.gameHeight) - above
 	left, right = c.minLeft, c.maxRight
-	zTop, zBottom := c.projectedZBounds()
-	top = float32(c.boundhigh)*c.localscl - above/outScl + zTop
-	bottom = float32(c.boundlow)*c.localscl + below/minScl + zBottom
+	top = float32(c.boundhigh)*c.localscl - above/outScl
+	bottom = float32(c.boundlow)*c.localscl + below/minScl
+	if sys.zEnabled() {
+		zTop, zBottom := c.projectedZBounds()
+		top += zTop
+		bottom += zBottom
+	}
 	return
 }
 
