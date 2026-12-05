@@ -79,6 +79,54 @@ script.go (Go API) ↔ external/script/*.lua
     4. Clsn display regression: `getClsn()` reads `CurrentFrame()`, which is already advanced at draw time, so when frame stepping the boxes can be one element ahead of the hit check and the sprite. Give `getClsn()` a frame parameter. Hit detection passes `CurrentFrame()`, the display passes `drawFrame()`. Or keep `getClsn(group)` and add a separate function only the display calls. Trading and the hit against chars must keep `CurrentFrame()`.
 - **To consider: P2 prefers combo targets while attacking (Mugen parity).** In Mugen, while a character's movetype is A, P2 is the nearest of its current targets that is still a valid enemy, otherwise the nearest enemy overall. Ikemen's P2 is distance only (see the comment in `enemyNear`). No effect in 1v1; in team modes it keeps P2 on the combo victim. Cost: P2 would also depend on movetype and the target list, so the P2 cache would need clearing on those changes too, unless P2 is computed on demand from a cached list of player type chars.
 
+## Default AI (ai.zss, in progress)
+
+Goal: replace the engine's random AI inputs with a common state file, `data/ai.zss`, that plays like someone who knows fighting games but has never used the character. Keep it simple, make difficulty scaling matter, and let modders tweak it.
+
+**Engine side**
+- The engine's own AI is gone: button jamming (`AiInput`), the command cheat (`cpucmd`) and the `aiHardcoded` switch were removed. `data/ai.zss` is the only AI now.
+- `data/ai.zss` is appended after the `Common.States` files, so its `+1` code runs last, and it loads even when a `config.ini` from an older install doesn't list it.
+- Old characters detect AI through commands no human can enter. A blank `AssertCommand` from `ai.zss` still triggers those, just less often. `ai.zss` also sends blank commands while lying down, where few moves can start, so those characters get a steady chance.
+- `Default.Enable.AI` in `data/common.const` turns the file off per character, like the other `Default.Enable.*` toggles.
+- `Rollback.DesyncTestAI` still presses buttons in the offline sync test, now generated from the frame counter instead of the removed AI.
+
+**Engine facts the design relies on**
+- Negative states run in the order -4, -3, -2, -1, current state, then +1 (stored as -10). +1 still runs in custom states; -1 doesn't.
+- Common states compile after the character's own states and are appended to its negative states, so common code runs after the character's code in the same statedef.
+- AssertSpecial flags and AssertInput flags are cleared in `actionPrepare`, before states run. The command update reads them first, so asserted input takes effect on the next tick. `ai.zss` runs in `+1` so it sees every flag the character asserted that tick.
+- AssertInput is ORed with the other input. F/B are resolved with `facing` when the sctrl runs, not when the input is read.
+- A blank `AssertCommand` name asserts a random command from the character's own list. Use `buffer.time: 2` when asserting after the character's -1, or it expires before being checked.
+- Helpers that share the root's command list don't read their own AssertInput.
+- Maps can be indexed: `map(name, index)` reads and `map(name, index) := value` writes.
+- `helperVar(keyctrl)` returns `keyctrl[0]`. `random` is 0-999. `aiLevelF` is the float AI level.
+
+**ai.zss design**
+- Runs on the root only. Inputs and the command chosen each tick are kept in maps and sent at the end to the root and to helpers with keyctrl.
+- `NoAIButtonJam` blocks its inputs and `NoAICheat` blocks its commands, same meaning they had for the engine AI.
+- Maps use the `_ikemenAi_` prefix. Chances are written directly on the 0-999 range (e.g. `random < aiLevelF * 30`).
+- Guarding has its own reaction time, slower than other reactions and faster when already crouched. The AI can't hold down-back all the time because some characters crouch walk.
+- Plans (wait, walk, jump, attack, crouch attack, throw, dash, fake command; numbered by input complexity) last `planTime` ticks, counted down after the plan runs; guarding and a few events cut them to 0. Walking plans are stretched to 20-45 ticks. Some random movement is kept on purpose, since some characters rely on unpredictable AI movement.
+- Random commands only where they look intentional: cancels after a hit, block or reversal (`moveContact || moveReversed`), wake-up, lying down, fall recovery, and the fake command plan. A random command straight out of neutral looks wrong, so the fake command plan holds random directions (B, DB, D, DF, F) for 2-4 ticks first, so it looks like a motion, then tries the command on its last 3 ticks. With commands blocked it presses a random button instead; with inputs blocked it only asserts the command. No meter checks: supers come out like any other command.
+- Attack and throw plans press again every other tick until an attack comes out, since a held button counts as one press and a press during recovery is lost. Retries stop once `moveType = A` is seen after the plan starts, so the AI doesn't mash during its own attack.
+- Dashes (plan 7) use AssertInput: tap, release, tap. Some walks become dashes (`aiLevelF * 50` chance), only standing with control, not walks to a target band. A forward dash holds forward to run until close; a back dash is never picked near the wall. Crouch holding skips dashes, since down would spoil the taps.
+- One distance scale: 6 bands (20/35/75/100/170). Bands 0-1 are close, 2-3 mid, 4-5 far. Walks stop on band membership: the target band when the plan has one (the best-scoring band), otherwise point blank going forward and the wall going back. Move-specific reaches (anti-air, throw) stay as raw distances.
+- Crouching is a timed commitment. It holds the stick down only while waiting, so it can't turn walks into crouches, spoil other plans' inputs or override the high/low guard guess. It comes from low guards and crouching attacks (50% each, 30-90 ticks); raise those if the AI crouches too rarely.
+- Learning within a match: high/low guard bias, and a score per distance band (first hit of an exchange raises it, getting hit lowers it). The distance scores made the biggest difference: the AI drifts to where it has been winning.
+- Jumps are mostly forward. Back jumps depend on life lead and are blocked within about a quarter screen of the wall.
+- Not for tag partners waiting off screen (`!standby`): they still run states and commands. No training check: the training menu sets the dummy's AI level to 0 unless it's set to AI.
+- Tried and dropped: playing real motion inputs (too much), projectile reach, avoiding repeated plans, learned attack reach from `MoveContact` (replaced by distance scores), favourite button (locked onto one button, and a button only becomes a move together with stance and range).
+
+**Next steps, in order**
+1. Playtest the distance model, press retries, dashes, lying-down commands, the fake command plan and the `bestBand` local together. Check: walks in and stops where it lands hits; no "walks up and does nothing"; throws come out up close; no extra cancels while attacking; dashes come out both ways; an old character with its own AI turns it on after a knockdown.
+   Open: one character walked back while already cornered. Cause not found yet.
+2. Tuning from playtests: crouch re-arm (50% after a crouch attack), guard delay, plan lengths.
+3. Build and commit the engine strip plus the doc changes. Nothing here has been compiled yet.
+4. One two-CPU rollback match with `DesyncTest` and `DesyncTestFrames` set. The AI is part of the simulation now, so the test covers it for the first time.
+
+**Mugen's `.ai` files (checked in mugen-unleashed)**
+- They work. With an `ai` key in the `.def`, Mugen records each character's own moves (timing, reach, high/low, damage) and its built-in AI uses them to guard and counter. Saved when Mugen exits, in a format tied to one Mugen build. The effect in play is small.
+- Not ported: they're a black box, would need disabling in netplay, and no character content can read them.
+
 ## TODOs to Verify in Mugen's Source
 
 These TODO comments ask how Mugen behaves. Check each one in mugen-unleashed, then update or remove the TODO. Remove an item from this list once it's resolved.
