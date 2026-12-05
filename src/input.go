@@ -1944,85 +1944,6 @@ func (c *Command) GreaterCheckFail(i int, ibuf *InputBuffer) bool {
 	return false
 }
 
-type AiInput struct {
-	dir, dirt, at, bt, ct, xt, yt, zt, st, dt, wt, mt int32
-}
-
-func (ai *AiInput) Buttons() [14]bool {
-	return [14]bool{
-		ai.U(), ai.D(), ai.L(), ai.R(),
-		ai.a(), ai.b(), ai.c(),
-		ai.x(), ai.y(), ai.z(),
-		ai.s(), ai.d(), ai.w(), ai.m(),
-	}
-}
-
-// AI button jamming
-func (ai *AiInput) Update(level float32) {
-	ai.update(level, Rand)
-}
-
-// The rollback desync test passes its own RNG generator here so it doesn't change the match's RNG.
-func (ai *AiInput) update(level float32, randRange func(int32, int32) int32) {
-	// Not during intros and win poses
-	if sys.intro != 0 {
-		ai.dirt, ai.at, ai.bt, ai.ct = 0, 0, 0, 0
-		ai.xt, ai.yt, ai.zt, ai.st = 0, 0, 0, 0
-		ai.dt, ai.wt, ai.mt = 0, 0, 0
-		return
-	}
-
-	var chance, time int32 = 15, 60
-
-	// Helper to jam a button for a given time
-	jam := func(t *int32) bool {
-		(*t)--
-		if *t <= 0 {
-			// TODO: Balance AI Scaling
-			if randRange(1, chance) == 1 {
-				*t = randRange(1, time)
-				return true
-			}
-			*t = 0
-		}
-		return false
-	}
-
-	// Pick a random single direction
-	if jam(&ai.dirt) {
-		ai.dir = randRange(0, 7)
-	}
-
-	chance, time = int32((-11.25*level+165)*7), 30
-	jam(&ai.at)
-	jam(&ai.bt)
-	jam(&ai.ct)
-	jam(&ai.xt)
-	jam(&ai.yt)
-	jam(&ai.zt)
-	jam(&ai.dt)
-	jam(&ai.wt)
-	chance = 3600 // Start is jammed less often
-	jam(&ai.st)
-	//jam(&ai.mt) // We really don't need the AI to jam the menu button
-}
-
-// 0 = U, 1 = UR, 2 = R, 3 = DR, 4 = D, 5 = DL, 6 = L, 7 = UL
-func (ai *AiInput) U() bool { return ai.dirt != 0 && (ai.dir == 7 || ai.dir == 0 || ai.dir == 1) }
-func (ai *AiInput) D() bool { return ai.dirt != 0 && (ai.dir == 3 || ai.dir == 4 || ai.dir == 5) }
-func (ai *AiInput) L() bool { return ai.dirt != 0 && (ai.dir == 5 || ai.dir == 6 || ai.dir == 7) }
-func (ai *AiInput) R() bool { return ai.dirt != 0 && (ai.dir == 1 || ai.dir == 2 || ai.dir == 3) }
-func (ai *AiInput) a() bool { return ai.at != 0 }
-func (ai *AiInput) b() bool { return ai.bt != 0 }
-func (ai *AiInput) c() bool { return ai.ct != 0 }
-func (ai *AiInput) x() bool { return ai.xt != 0 }
-func (ai *AiInput) y() bool { return ai.yt != 0 }
-func (ai *AiInput) z() bool { return ai.zt != 0 }
-func (ai *AiInput) s() bool { return ai.st != 0 }
-func (ai *AiInput) d() bool { return ai.dt != 0 }
-func (ai *AiInput) w() bool { return ai.wt != 0 }
-func (ai *AiInput) m() bool { return ai.mt != 0 }
-
 // CommandStep refers to each of the steps required to complete a command
 // Each step can have multiple keys
 type CommandStep struct {
@@ -2700,12 +2621,6 @@ func (c *Command) Step(ibuf *InputBuffer, ai, isHelper, hpbuf, pausebuf bool, ex
 	c.completeframe = len(c.completed) > 0 && c.completed[len(c.completed)-1]
 
 	if !c.completeframe {
-		// The AI doesn't need to ignore timers because it already cheats anyway
-		// Ignoring them is a form of cheating that would bypass the "noaicheat" flag
-		//if ai {
-		//	return
-		//}
-
 		// If still within allowed overall time, keep going
 		if c.curtime < c.maxtime { // Using <= here would make maxtime of 0 or 1 act the same
 			return
@@ -2784,26 +2699,13 @@ func (cl *CommandList) InputUpdate(char *Char, controller int) bool {
 		return false
 	}
 
-	isAI := controller < 0
-
 	// Needed for motif
 	hadStepped := cl.Buffer.Ub != 0 || cl.Buffer.Db != 0 || cl.Buffer.Lb != 0 || cl.Buffer.Rb != 0
 
 	var buttons [14]bool
 	var axes [6]float32
 
-	if isAI {
-		if char != nil && !char.asf(ASF_noaibuttonjam) {
-			// Since AI inputs use random numbers, we handle them locally to avoid desync
-			idx := ^controller
-			if idx >= 0 && idx < len(sys.aiInput) {
-				aiLevel := sys.aiLevel[char.playerNo]
-				sys.aiInput[idx].Update(aiLevel)
-				buttons = sys.aiInput[idx].Buttons()
-				char.analogAxes = [6]float32{0, 0, 0, 0, 0, 0}
-			}
-		}
-	} else if sys.replayFile != nil {
+	if sys.replayFile != nil {
 		buttons = sys.replayFile.readReplayInput(controller)
 		rawAxes := sys.replayFile.readReplayInputAnalog(controller)
 		axes = NormalizeAxes(&rawAxes)
