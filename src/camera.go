@@ -60,7 +60,7 @@ type stageCamera struct {
 	prevStandtop            float32
 	standbottom             float32
 	prevStandbottom         float32
-	jumpheight              float32 // Screen height of the highest jump of chars that move the camera in Z
+	jumptop                 float32 // Like standtop, but raised by jumps
 	lowest                  float32
 	prevLowest              float32
 	leftest                 float32
@@ -223,7 +223,7 @@ func (c *Camera) ResetTracking() {
 	c.lowest = -math.MaxFloat32
 	c.standtop = math.MaxFloat32
 	c.standbottom = -math.MaxFloat32
-	c.jumpheight = 0
+	c.jumptop = math.MaxFloat32
 	c.leftestvel = 0
 	c.rightestvel = 0
 }
@@ -378,6 +378,16 @@ func (c *Camera) BaseScale() float32 {
 	return c.ztopscale
 }
 
+// On Z stages, tensionhigh and tensionlow use screen positions, since height and depth add up there
+func (c *Camera) yTensionScale() float32 {
+	span := (c.lowest + float32(c.tensionlow)*c.localscl) - (c.highest - float32(c.tensionhigh)*c.localscl)
+	if sys.zEnabled() {
+		k := c.localscl * c.BaseScale()
+		span = (c.standbottom + float32(c.tensionlow)*k) - (Min(c.standtop, c.jumptop) - float32(c.tensionhigh)*k)
+	}
+	return Max(float32(sys.gameHeight)/span, c.zoomout)
+}
+
 func (c *Camera) GroundLevel() float32 {
 	return c.zoff - c.aspectcorrection - c.zoomanchorcorrection
 }
@@ -459,7 +469,7 @@ func (c *Camera) action(x, y, scale float32, pause bool) (newX, newY, newScale f
 
 			maxScale := c.zoomin
 			if c.ytensionenable {
-				maxScale = Min(Max(float32(sys.gameHeight)/((c.lowest+float32(c.tensionlow)*c.localscl)-(c.highest-float32(c.tensionhigh)*c.localscl)), c.zoomout), maxScale)
+				maxScale = Min(c.yTensionScale(), maxScale)
 			}
 			// All Z work is skipped on stages without a Z axis
 			zEnabled := sys.zEnabled()
@@ -469,10 +479,6 @@ func (c *Camera) action(x, y, scale float32, pause bool) (newX, newY, newScale f
 				zTension = Max(0, float32(c.ztension)*c.localscl) * c.BaseScale()
 				topMargin, bottomMargin = sys.zScreenMargins()
 				span := c.standbottom - c.standtop + topMargin + bottomMargin + 2*zTension
-				if c.ytensionenable {
-					// Height and depth add up on screen, so make room for the highest jump too
-					span += c.jumpheight
-				}
 				// Zero when everyone stands at the same Z with no margins or tension
 				if span > 0 {
 					maxScale = Min(Max(float32(sys.gameHeight)/span, c.zoomout), maxScale)
@@ -563,13 +569,18 @@ func (c *Camera) action(x, y, scale float32, pause bool) (newX, newY, newScale f
 				}
 				c.ywithoutbound = ywithoutbound
 			} else {
-				targetScale = Min(Min(Max(float32(sys.gameHeight)/((c.lowest+float32(c.tensionlow)*c.localscl)-(c.highest-float32(c.tensionhigh)*c.localscl)), c.zoomout), c.zoomin), targetScale)
+				targetScale = Min(Min(c.yTensionScale(), c.zoomin), targetScale)
 				targetX = c.boundTargetX(targetX, targetScale)
 				targetLeft = targetX - c.halfWidth/targetScale
 				targetRight = targetX + c.halfWidth/targetScale
 
 				newY = c.ywithoutbound
-				targetY := c.GroundLevel()/targetScale + (c.highest - float32(c.tensionhigh)*c.localscl)
+				highest := c.highest
+				if zEnabled {
+					// How far jumps rise above the standing boxes
+					highest = (Min(c.standtop, c.jumptop) - c.standtop) / c.BaseScale()
+				}
+				targetY := c.GroundLevel()/targetScale + (highest - float32(c.tensionhigh)*c.localscl)
 
 				if c.skipSmoothing {
 					newY = targetY

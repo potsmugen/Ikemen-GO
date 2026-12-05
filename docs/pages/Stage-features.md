@@ -4,7 +4,7 @@ Some stage parameters are carried over from MUGEN, but with their functionality 
 
 ## <a name="changed_camera">[Camera]</a>
 
-**Nightly build only:** On Z-axis stages that use `tensionhigh` and `tensionlow`, the zoom also makes room for the characters' depth on screen, since height and depth add up. It fits the characters' standing boxes plus the highest jump.
+**Nightly build only:** On Z-axis stages that use `tensionhigh` and `tensionlow`, these tensions use the characters' positions on screen, since height and depth add up there. A jump only counts once it rises above every character's standing box.
 
 ## <a name="changed_reflection">[Reflection]</a>
 
@@ -232,7 +232,7 @@ As opposed to [`TensionVel`](Stage-features.md#new_camera_tensionvel), this will
 ### <a name="new_ztension">Ztension</a> (nightly build only)
 
 >Ztension = *ztension* (int)
->Specifies how close a character's standing box can get to the Z screen limit (see [ZScreenTop](Stage-features.md#new_bound_zscreentop)) before the camera starts to move up or down. Works like `tension` does in X: if the characters are too far apart in Z to fit, the camera zooms out. Jumps don't move the camera in Z, but with `ytension.enable` the zoom also makes room for the highest jump.
+>Specifies how close a character's standing box can get to the Z screen limit (see [ZScreenTop](Stage-features.md#new_bound_zscreentop)) before the camera starts to move up or down. Works like `tension` does in X: if the characters are too far apart in Z to fit, the camera zooms out. Jumps don't move the camera in Z or change this zoom.
 
 ### <a name="new_ztensionvel">ZtensionVel</a> (nightly build only)
 

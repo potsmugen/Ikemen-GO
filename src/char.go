@@ -13364,10 +13364,12 @@ func (c *Char) track() {
 		top, bottom := c.zScreenBodyBounds(c.interPos[2] * c.localscl)
 		sys.cam.standtop = Min(top, sys.cam.standtop)
 		sys.cam.standbottom = Max(bottom, sys.cam.standbottom)
+		var jump float32
 		if c.csf(CSF_movecamera_y) {
 			// Jumps appear scaled by depth, like the standing box
-			sys.cam.jumpheight = Max(-c.interPos[1]*c.localscl*c.zScale*sys.cam.BaseScale(), sys.cam.jumpheight)
+			jump = Max(-c.interPos[1]*c.localscl*c.zScale*sys.cam.BaseScale(), 0)
 		}
+		sys.cam.jumptop = Min(top-jump, sys.cam.jumptop)
 	}
 }
 
