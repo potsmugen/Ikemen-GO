@@ -4,7 +4,7 @@ Some stage parameters are carried over from MUGEN, but with their functionality 
 
 ## <a name="changed_camera">[Camera]</a>
 
-**Nightly build only:** On Z-axis stages that use `tensionhigh` and `tensionlow`, these tensions use the characters' positions on screen, since height and depth add up there. A jump only counts once it rises above every character's standing box.
+**Nightly build only:** On Z-axis stages that use `tensionhigh` and `tensionlow`, these tensions use the characters' positions on screen, since height and depth add up there. A jump only counts once it rises above every character's standing box. If both tensions can't be met even at the widest zoom, `tensionlow` wins, so the characters on the ground stay in view.
 
 ## <a name="changed_reflection">[Reflection]</a>
 

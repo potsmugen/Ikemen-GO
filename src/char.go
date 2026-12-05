@@ -10673,7 +10673,7 @@ func (c *Char) usesZScreenBound() bool {
 		!c.csf(CSF_destroy) && !c.scf(SCF_disabled) && !c.scf(SCF_standby)
 }
 
-// Standing box edges in camera Y units
+// Top and bottom of the standing box on screen at the given Z
 // Use the standing box for consistent Z screen limits across stances
 func (c *Char) zScreenBodyBounds(worldZ float32) (top, bottom float32) {
 	localZ := worldZ / c.localscl

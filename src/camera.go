@@ -53,14 +53,14 @@ type stageCamera struct {
 	aspectcorrection        float32
 	zoomanchorcorrection    float32
 	ywithoutbound           float32
-	zwithoutbound           float32 // Projected Z offset in world units, before camera scale
+	zwithoutbound           float32 // How far the view is shifted up or down to follow the chars in depth, without the base scale
 	highest                 float32
 	prevHighest             float32
-	standtop                float32 // Screen Y of the standing boxes of chars that move the camera in Z
+	standtop                float32 // Top of the highest standing box on screen, ignoring jumps
 	prevStandtop            float32
-	standbottom             float32
+	standbottom             float32 // Bottom of the lowest standing box on screen
 	prevStandbottom         float32
-	jumptop                 float32 // Like standtop, but raised by jumps
+	jumptop                 float32 // Like standtop, but each char's box is raised by its own jump
 	lowest                  float32
 	prevLowest              float32
 	leftest                 float32
@@ -110,7 +110,7 @@ type Camera struct {
 	Pos, ScreenPos, Offset          [2]float32
 	XMin, XMax                      float32
 	Scale, MinScale                 float32
-	boundL, boundR, boundH, boundLo float32
+	boundL, boundR, boundH float32
 	zoff                            float32
 	halfWidth                       float32
 	FollowChar                      *Char
@@ -163,7 +163,6 @@ func (c *Camera) Reset() {
 
 	}
 	c.boundH = float32(c.boundhigh) * c.localscl
-	c.boundLo = float32(Max(c.boundhigh, c.boundlow)) * c.localscl
 	c.boundlow = Max(c.boundhigh, c.boundlow)
 	c.tensionvel = Max(Min(c.tensionvel, 20), 0)
 	c.ztensionvel = Max(Min(c.ztensionvel, 20), 0)
@@ -314,6 +313,7 @@ func (c *Camera) StageViewArea() (left, right, top, bottom float32) {
 	return
 }
 
+// zboundtop and zboundbot as distances on screen
 func (c *Camera) projectedZBounds() (top, bottom float32) {
 	zScale := c.localscl * c.depthtoscreen * c.BaseScale()
 	zTop := float32(c.zboundtop) * zScale
@@ -332,9 +332,9 @@ func (c *Camera) MinZoomScale() float32 {
 	return Max(float32(sys.gameWidth)/(right-left), float32(sys.gameHeight)/(bottom-top))
 }
 
-// Camera Y with nobody airborne
-// Z limits and Z follow use it so that jumps never change them
-// Same Y targets as action() with highest at ground level, so keep the two in sync
+// Camera Y as if nobody were jumping
+// The Z camera and the Z walk limits use it, so jumps never change them
+// Must match the Y targets in action() for chars on the ground
 func (c *Camera) groundY(scale float32) float32 {
 	y := float32(c.floortension) * c.localscl * (Max(c.verticalfollow, 0) + (scale-c.zoomout)*Max(c.verticalfollowzoomdelta, 0))
 	if c.ytensionenable {
@@ -349,13 +349,13 @@ func (c *Camera) boundTargetX(x, scale float32) float32 {
 	return Min(Max(x, float32(c.boundleft)*c.localscl-margin), float32(c.boundright)*c.localscl+margin)
 }
 
-// Top of the view without jumps or Z offset, in camera Y units
+// Top edge of the view as if nobody were jumping, before the depth shift
 func (c *Camera) groundViewTop(scale float32) float32 {
 	return c.groundY(scale) - c.GroundLevel()/scale
 }
 
-// Keep the Z offset within the Z bounds, which place the view edges at zoomout like boundleft and boundright do in X
-// Zooming out at a bound then widens the view away from it instead of showing more past it
+// Keep the depth shift within zboundtop and zboundbot
+// Like boundleft and boundright, they mark the view edges at the widest zoom, so zooming out never shows past them
 func (c *Camera) boundZOffset(offset, scale float32) float32 {
 	zTop, zBottom := c.projectedZBounds()
 	outTop := c.groundViewTop(c.zoomout)
@@ -378,11 +378,13 @@ func (c *Camera) BaseScale() float32 {
 	return c.ztopscale
 }
 
-// On Z stages, tensionhigh and tensionlow use screen positions, since height and depth add up there
+// Zoom that keeps the chars within tensionhigh of the top and tensionlow of the bottom
+// On Z stages it uses screen positions, since height and depth add up there
 func (c *Camera) yTensionScale() float32 {
 	span := (c.lowest + float32(c.tensionlow)*c.localscl) - (c.highest - float32(c.tensionhigh)*c.localscl)
 	if sys.zEnabled() {
 		k := c.localscl * c.BaseScale()
+		// jumptop is unset when no char moves the camera in Z, so standtop covers that case
 		span = (c.standbottom + float32(c.tensionlow)*k) - (Min(c.standtop, c.jumptop) - float32(c.tensionhigh)*k)
 	}
 	return Max(float32(sys.gameHeight)/span, c.zoomout)
@@ -473,7 +475,7 @@ func (c *Camera) action(x, y, scale float32, pause bool) (newX, newY, newScale f
 			}
 			// All Z work is skipped on stages without a Z axis
 			zEnabled := sys.zEnabled()
-			// Zoom out until the standing boxes fit between the Z tension lines, as X does with its tension
+			// Zoom out when the standing boxes don't fit within zscreentop, zscreenbottom and ztension, like X does with tension
 			var zTension, topMargin, bottomMargin float32
 			if zEnabled {
 				zTension = Max(0, float32(c.ztension)*c.localscl) * c.BaseScale()
@@ -517,11 +519,13 @@ func (c *Camera) action(x, y, scale float32, pause bool) (newX, newY, newScale f
 			targetX := (targetLeft + targetRight) / 2
 			targetScale := Min(c.halfWidth*2/(targetRight-targetLeft), maxScale)
 
-			// Follow the standing boxes in Z like X follows chars, using the camera Y without jumps
+			// Shift the view up or down to keep the standing boxes on screen, like X follows the chars
+			// It measures from the camera Y without jumps, so jumps never move it
 			var zCameraOffset float32
 			if zEnabled {
 				zCameraOffset = c.zwithoutbound * c.BaseScale()
 				viewTop := c.groundViewTop(targetScale)
+				// Range of shifts that keeps every standing box within the margins
 				lo := c.standbottom + bottomMargin + zTension - float32(sys.gameHeight)/targetScale - viewTop
 				hi := c.standtop - topMargin - zTension - viewTop
 				// Center the boxes if asked to, or if they can't all fit
@@ -575,12 +579,17 @@ func (c *Camera) action(x, y, scale float32, pause bool) (newX, newY, newScale f
 				targetRight = targetX + c.halfWidth/targetScale
 
 				newY = c.ywithoutbound
-				highest := c.highest
+				targetY := c.GroundLevel()/targetScale + (c.highest - float32(c.tensionhigh)*c.localscl)
 				if zEnabled {
-					// How far jumps rise above the standing boxes
-					highest = (Min(c.standtop, c.jumptop) - c.standtop) / c.BaseScale()
+					k := c.localscl * c.BaseScale()
+					viewTop := c.groundViewTop(targetScale) + zCameraOffset*c.BaseScale()
+					// Follow a jump once it gets within tensionhigh of the real screen top, depth shift included
+					// If a standing char is already closer to the top, the jump has to rise above its box first
+					up := Min(c.jumptop-Min(viewTop+float32(c.tensionhigh)*k, c.standtop), 0)
+					// If the jump can't fit, keep the grounded chars in view instead
+					up = Max(up, Min(c.standbottom+float32(c.tensionlow)*k-(viewTop+float32(sys.gameHeight)/targetScale), 0))
+					targetY = c.groundY(targetScale) + up
 				}
-				targetY := c.GroundLevel()/targetScale + (highest - float32(c.tensionhigh)*c.localscl)
 
 				if c.skipSmoothing {
 					newY = targetY

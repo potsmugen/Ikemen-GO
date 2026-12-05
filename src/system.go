@@ -2910,13 +2910,14 @@ func (s *System) cueDraw() {
 	s.explodCueDraw()
 }
 
+// zscreentop and zscreenbottom as distances on screen
 func (s *System) zScreenMargins() (top, bottom float32) {
 	base := s.stage.localscl * s.cam.BaseScale()
 	return s.stage.zscreentop * base, s.stage.zscreenbottom * base
 }
 
-// Screen Y range that Z screenbound keeps standing boxes within, in camera Y units
-// Uses the camera Y without jumps, so a jump never changes how far chars can walk in Z
+// Part of the screen the standing boxes must stay in when walking in Z
+// Measured from the camera Y without jumps, so a jump never changes how far chars can walk
 func (s *System) zScreenLimits() (minY, maxY float32) {
 	scale := s.cam.Scale / s.cam.BaseScale()
 	top, bottom := s.zScreenMargins()
