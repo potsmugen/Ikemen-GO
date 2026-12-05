@@ -49,7 +49,6 @@ type SystemStateVars struct {
 	persistRoundCount int32
 	curPlayTime       int32
 
-	aiInput    [MaxPlayerNo]AiInput
 	ffbparams  [MaxPlayerNo]ForceFeedbackParams
 	inputRemap [MaxPlayerNo]int
 	aiLevel    [MaxPlayerNo]float32
@@ -4326,7 +4325,6 @@ func (s *System) runMatch() (reload bool) {
 	// Reset variables
 	s.matchTime = 0
 	s.fightLoopEnd = false
-	s.aiInput = [len(s.aiInput)]AiInput{}
 	s.saveState = NewGameState()
 
 	// Disable debug during netplay (but not during replays)
