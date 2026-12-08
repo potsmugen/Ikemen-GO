@@ -46,7 +46,8 @@ script.go (Go API) ↔ external/script/*.lua
 - **Use `LogMessage()` for temporary debug prints.** It prints to the command line, so the output is easy to copy.
 - **Use `git --no-optional-locks` for read-only git commands** (`status`, `diff`). Tools that can't delete files may otherwise leave a stale `.git/index.lock` that blocks commits.
 - **Set the git identity per command when committing from a Linux shell.** It can't see the Windows git config, so pass `GIT_AUTHOR_NAME=PotS GIT_AUTHOR_EMAIL=potsmugen@users.noreply.github.com GIT_COMMITTER_NAME=PotS GIT_COMMITTER_EMAIL=potsmugen@users.noreply.github.com` as environment variables. Don't change the git config.
-- **Suggest a commit title and description when a task is fully done.** Not after each step, only once the change is finished. Keep both short and plain.
+- **Suggest a commit title and description when a task is fully done.** Not after each step, only once the change is finished. Keep both short and plain. The description is 1-2 sentences that other contributors can follow without knowing the code: what changes and why, not which functions changed.
+- **Refactors must make the code simpler and more robust.** The result should have less code, fewer special cases and fewer hidden dependencies, not more fields, parallel copies of state or extra steps. If a plan or request would make the code more complicated or fragile, say so and propose a simpler version instead of following it as written.
 
 ## Conventions
 
@@ -87,12 +88,8 @@ script.go (Go API) ↔ external/script/*.lua
   3. Projectile pause lags 1 tick. `p.pauseBool` is set on `tickNextFrame` at the top of `p.update()`, but the removal check, movement and `stepAnim`'s `UpdateSprite()` use it on `tickFrame`. Above 60 fps a projectile moves one extra tick when a SuperPause or Pause starts and resumes one tick late. Explods are fine, since their `tickNextFrame` work follows `pauseBool` in the same call.
   4. KO echo timer counts rendered frames. `koEchoTimer++` in `Char.update()` is ungated, so the echoes play early above 60 fps.
 - **Zoom scale isn't written back at a bound.** `ZoomEffect.update()` writes the position clamped by camerabound/stagebound back into `curPos`, so the smoothing continues from what's on screen, but not the clamped scale into `curScale`. So `ZoomVar(scale)` reports the requested scale while a bound holds it back, and when the bound lets go the scale jumps to wherever the smoothing got to. Fix: write the bounded scale back too, like position. It changes how a zoom behaves at a bound.
-- **Camera logic view and render view.** `renderFrame` draws by calling `cam.Update(interPos)` and restoring the game camera with a defer, so anything that reads `sys.cam` while drawing gets drawn values and anything worked out before gets game values. That's why Z perspective and left/right explod offsets use the game camera. Plan:
-  1. `Camera` keeps only logic state: what it updates once per tick and what rollback saves.
-  2. A small view struct holds what drawing needs: position, scale, `ScreenPos`, `Offset` (scales with the camera) and ground level (`zoomanchorcorrection`). `Camera.view(x, y, scl)` builds it and applies the zoom through `ZoomEffect.modifyCamera`.
-  3. `logicView()` builds it from `Pos` (ScreenPos, xmin/xmax). `renderView()` builds it from `interPos` once per rendered frame.
-  4. Drawing reads the render view instead of `sys.cam`: about 25 sites in `anim.go` (windows, shadows, reflections), `stage.go`, `model.go`, `storyboard.go`, char and explod drawing in `char.go`, and `drawposXYfromZ` in `system.go`. List them all first. `renderFrame` then stops mutating the camera.
-  5. Logic doesn't change, so the 60 vs 144 fps test still applies. Check drawing in-game: zoom, zoomanchor stages, Z stages, shadows and reflections, 3D stages.
+- **Camera logic view and render view (done, untested).** Drawing no longer changes `sys.cam`. It draws with `cam.renderView()` (`interPos` after the Zoom sctrl) and works out the bga offset and ground level from the scale with `offsetAt()`/`groundLevelAt()`, which `Update()` also uses. Afterimages record with `logicView()`. With the Zoom sctrl active, the bga offset, the zoomanchor ground line, the Z perspective centre, left/right explods and debug Clsn now follow the zoomed camera.
+  - Test in-game: Zoom with and without camerabound/stagebound, zoomanchor stages, Z stages, shadows and reflections, 3D stages, left/right explods, debug Clsn, at 60 and 144 fps. Remove this item once tested.
 - **Rework `Char.zScreenBound()`.** It needs a cleaner design, ideally as plain as `xScreenBound()`. Right now it works out the Z limits from the slope between Z and Z + 1, uses `Min(Max())` instead of `Clamp` so a box that can't fit doesn't alternate, then lets `clampDepth` override the result, and returns early when nothing changed so `setPosZ` doesn't reset interpolation.
 
 ## Default AI (ai.zss, in progress)
