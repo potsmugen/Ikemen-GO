@@ -3288,12 +3288,6 @@ func (s *System) action() {
 		s.globalTick()
 	}
 
-	for i := range s.projs {
-		for _, p := range s.projs[i] {
-			p.stepAnim()
-		}
-	}
-
 	// Character intro skipping
 	if s.tickNextFrame() {
 		s.runIntroSkip()
