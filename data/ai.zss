@@ -1,0 +1,754 @@
+# Default AI routines
+# Replaces the hardcoded button mashing previously used in Ikemen GO 1.0 and under
+# Modify this file to change the behavior of the default AI, or remove it from the Common States list in config.ini to disable it entirely
+# Characters can opt out of these routines by using AssertSpecial or setting "Default.Enable.AI = 0" in "[Constants]"
+
+#===================================================================================================
+# How it works
+#
+# The AI doesn't know the character's moves, so it relies on fundamentals: spacing, blocking,
+# punishing and pressing buttons at ranges that work.
+#
+# It measures how far its own attacks reach and spaces itself around that: within reach it fights, a
+# step or two outside it plays footsies, and from farther away it closes in.
+#
+# On defense it rolls whether to block incoming attacks by holding back. It crouch blocks by
+# default, stands for jumps, and adjusts its high/low guess when an attack gets through. While
+# getting up it tries reversals.
+#
+# On offense it picks a short plan, such as a walk or an attack, and sticks with it for a few
+# ticks. When an attack connects or is blocked it can try to cancel into another hit or command.
+# Against a downed opponent it closes in and pressures wake-up.
+#
+# It presses buttons, usually together with a random command from the character's command list;
+# the fake special plan fakes motion directions first so commands look intentional.
+#
+# Higher AI levels react faster, guard more often and act more aggressively.
+#
+# Each tick goes through these stages, in file order:
+#   1. Read the situation that the rest of the tick decides on
+#   2. Learn from how the match is going
+#   3. Guard incoming attacks
+#   4. Lying down: mash to recover faster, then try a reversal
+#   5. Pick a plan, when not lying down or guarding
+#   6. Carry out the plan
+#   7. Add presses that can happen in any situation
+#   8. Pick which buttons to press
+#   9. Send the inputs to the character and its helpers
+#===================================================================================================
+
+# State +1 is used so that the AI can make decisions during pauses and custom states, like a human would
+[StateDef +1]
+
+let runAi = aiLevel > 0 && !isHelper && const(Default.Enable.AI);
+
+# Round start map reset
+if $runAi && roundState = 0 {
+	map(_ikemenAi_attackBlocked) := 0;			# own attack was blocked, not yet acted on
+	map(_ikemenAi_crouchGuarding) := 0;			# crouch guarded last tick
+	map(_ikemenAi_crouchHoldTime) := 0;			# ticks left holding crouch
+	map(_ikemenAi_enemyWasDown) := 0;			# enemy was down last tick
+	map(_ikemenAi_fakeDir) := 0;				# current fake direction
+	map(_ikemenAi_guardDelay) := 0;				# reaction delay for current attack
+	map(_ikemenAi_inGuardDistTime) := 0;		# ticks in guard range
+	map(_ikemenAi_jumpBack) := 0;				# jump plan goes back
+	map(_ikemenAi_jumpDist) := 0;				# forward jump length, 0 if jumps never land
+	map(_ikemenAi_jumpUp) := 0;					# jump plan goes straight up
+	map(_ikemenAi_moveReach) := 0;				# farthest reach of the current attack
+	map(_ikemenAi_plan) := "wait";				# current plan
+	map(_ikemenAi_planTime) := 0;				# ticks left on plan
+	map(_ikemenAi_standGuarding) := 0;			# stand guarded last tick
+	map(_ikemenAi_walkTo) := 0;					# distance to stop walking at
+	map(_ikemenAi_wasInBlockstun) := 0;			# was in blockstun last tick
+	map(_ikemenAi_wasInHitstun) := 0;			# AI was in hitstun last tick
+	map(_ikemenAi_willGuard) := 0;				# current attack will be guarded
+	map(_ikemenAi_willStandGuard) := 0;			# current attack will be guarded standing
+
+	# Measure forward jump distance from constants
+	if const(movement.yaccel) > 0 {
+		map(_ikemenAi_jumpDist) := const(velocity.jump.fwd.x) * 2 * -const(velocity.jump.y) / const(movement.yaccel);
+	}
+
+	# Reach and guard bias are relearned for a new opponent
+	if p2, roundsExisted = 0 {
+		map(_ikemenAi_standBias) := 0;			# learned lean toward standing guard
+		map(_ikemenAi_reach) := const(size.height);	# average attack reach, starts at own height
+	}
+}
+
+# The AI itself, during the fight
+# Skipped entirely when AssertSpecial blocks both AI inputs and AI commands
+ignoreHitPause if $runAi && alive && !standby && roundState = 2 && !(isAsserted(noAIButtonJam) && isAsserted(noAICheat)) {
+
+	#===============================================================================================
+	# 1. Read the situation that the rest of the tick decides on
+	#===============================================================================================
+	let bodyDist = abs(p2BodyDist x);
+
+	let reach = map(_ikemenAi_reach);
+	let inReach = $bodyDist < $reach;
+
+	# Far: past the footsie zone
+	# Footsies have a fixed width, since closing in is about movement, not limbs
+	let far = $bodyDist >= $reach + const240p(60);
+
+	# Late in a jump: air attacks wait for this, so they hit deep on the way down
+	let jumpLastThird = stateType = A && vel y > -const(velocity.jump.y) / 3;
+
+	# Life lead in percentage points
+	let lifeLead = (100.0 * life / lifeMax) - (100.0 * p2, life / p2, lifeMax);
+
+	# Low on life and losing: play recklessly
+	# Higher levels keep their cool longer
+	let panic = $lifeLead < -15 && (100.0 * life / lifeMax) < 40 - aiLevelF * 3;
+
+	# Hitstun and blockstun
+	let inHitstun = moveType = H && !getHitVar(guarded);
+	let inBlockstun = moveType = H && getHitVar(guarded);
+
+	# NoAIButtonJam blocks inputs and NoAICheat blocks commands, as for the old engine AI
+	let canInput = !isAsserted(noAIButtonJam);
+	let canCmd = !isAsserted(noAICheat);
+
+	#-----------------------------------------------------------------------------------------------
+	# Inputs and command chosen this tick
+	#-----------------------------------------------------------------------------------------------
+	let pressButtons = 0;
+	let up = 0;
+	let down = 0;
+	let fwd = 0;
+	let back = 0;
+	let btnA = 0;
+	let btnB = 0;
+	let btnC = 0;
+	let btnX = 0;
+	let btnY = 0;
+	let btnZ = 0;
+	let randomCmd = 0;			# assert a random command from the character's list
+	let recoveryCmd = 0;		# assert "recovery"
+	let plan = map(_ikemenAi_plan);
+
+	# Enemy just went down: cut the current plan so okizeme can take over
+	if p2StateType = L && !map(_ikemenAi_enemyWasDown) {
+		map(_ikemenAi_planTime) := 0;
+	}
+	map(_ikemenAi_enemyWasDown) := p2StateType = L;
+
+	#===============================================================================================
+	# 2. Learn from how the match is going
+	#===============================================================================================
+	# Got hit while guarding: lean the guard the other way next time
+	if $inHitstun && !map(_ikemenAi_wasInHitstun) {
+		if map(_ikemenAi_standGuarding) {
+			map(_ikemenAi_standBias) := clamp(map(_ikemenAi_standBias) - 1, -3, 3);
+		} else if map(_ikemenAi_crouchGuarding) {
+			map(_ikemenAi_standBias) := clamp(map(_ikemenAi_standBias) + 1, -3, 3);
+		}
+	}
+
+	# Reach: how far its attacks go past its body, averaged
+	# Buttons are random, so the typical reach matters more than the longest
+	# Only ground normals count, since plans press buttons
+	if hitDefAttr = SCA, NA && stateType != A {
+		let numClsn1 = animElemVar(numclsn1);
+		if $numClsn1 > 0 {
+			for i = 0; $numClsn1 - 1; 1 {
+				let boxReach = clsnVar(clsn1, $i, front) - clsnVar(size, 0, front);
+				if $boxReach > map(_ikemenAi_moveReach) {
+					map(_ikemenAi_moveReach) := $boxReach;
+				}
+			}
+		}
+	} else if map(_ikemenAi_moveReach) > 0 {
+		# Attack over: add it to the average
+		map(_ikemenAi_reach) := map(_ikemenAi_reach) * 0.75 + map(_ikemenAi_moveReach) * 0.25;
+		map(_ikemenAi_moveReach) := 0;
+	}
+
+	# Own attack was blocked: mark it for the next plan decision
+	if moveGuarded = 1 {
+		map(_ikemenAi_attackBlocked) := 1;
+	}
+
+	# Just came out of hitstun or blockstun
+	let hitEnded = map(_ikemenAi_wasInHitstun) && !$inHitstun;
+	let blockEnded = map(_ikemenAi_wasInBlockstun) && !$inBlockstun;
+	map(_ikemenAi_wasInHitstun) := $inHitstun;
+	map(_ikemenAi_wasInBlockstun) := $inBlockstun;
+
+	#===============================================================================================
+	# 3. Guard incoming attacks
+	# The guard leans away from whatever got through last time
+	#===============================================================================================
+	# Keeps running while being hit, like a human holding their guard guess through a combo
+	# So the guard is already up for an attack right after the hitstun ends
+	if inGuardDist {
+		mapAdd{map: "_ikemenAi_inGuardDistTime"; value: 1}
+	} else {
+		map(_ikemenAi_inGuardDistTime) := 0;
+	}
+	if map(_ikemenAi_inGuardDistTime) = 1 {
+		# Reaction time, faster at higher levels
+		# A wide random range covers both anticipating the attack and reacting late
+		map(_ikemenAi_guardDelay) := randomRange(2, 23 - floor(aiLevelF * 2));
+
+		map(_ikemenAi_willGuard) := random < aiLevelF * 120;
+
+		# Block low by default, like holding down-back
+		# Higher levels stand less, especially against a crouching enemy, and the learned bias shifts the guess
+		let standChance = 300 - aiLevelF * 10;
+		if p2StateType = C {
+			let standChance = 200 - aiLevelF * 20;
+		}
+		map(_ikemenAi_willStandGuard) := random < $standChance + map(_ikemenAi_standBias) * 120;
+
+		# Already crouched: guarding is quicker
+		# Down-back isn't held all the time because some characters crouch walk
+		if stateType = C {
+			map(_ikemenAi_guardDelay) := max(2, map(_ikemenAi_guardDelay) - 4);
+		}
+	}
+
+	# Guard height is recorded fresh each tick, for the guard bias
+	map(_ikemenAi_standGuarding) := 0;
+	map(_ikemenAi_crouchGuarding) := 0;
+
+	# Hold the guard once the reaction delay has passed, if the guard roll said yes
+	# Not while still lying in the knockdown, before getting up
+	# Not during a jump plan, where holding back would turn the jump around
+	let stillLyingDown = stateType = L && moveType = H;
+	let reacted = map(_ikemenAi_inGuardDistTime) >= map(_ikemenAi_guardDelay);
+	let jumpStarting = $plan = "jump" && map(_ikemenAi_planTime) > 0;
+	let guardNow = $canInput && map(_ikemenAi_willGuard) && $reacted && !$stillLyingDown && !$jumpStarting;
+	if $guardNow {
+		let back = 1;
+
+		# Default to crouch block, like holding down-back
+		# A jump is an overhead, whatever the guard roll says
+		let standGuard = map(_ikemenAi_willStandGuard) || p2StateType = A;
+		let down = !$standGuard;
+		map(_ikemenAi_standGuarding) := $standGuard;
+		map(_ikemenAi_crouchGuarding) := !$standGuard;
+
+		# Sometimes keep crouching after a low guard starts (see the crouch hold after the plan pick)
+		if !$standGuard && map(_ikemenAi_inGuardDistTime) = map(_ikemenAi_guardDelay) && random < 500 {
+			map(_ikemenAi_crouchHoldTime) := randomRange(30, 90);
+		}
+
+		# Pick a fresh plan as soon as the guard ends
+		map(_ikemenAi_planTime) := 0;
+	}
+
+	#===============================================================================================
+	# 4. Lying down: mash to recover faster, then try a reversal
+	#===============================================================================================
+	if stateType = L {
+		# Just knocked down: drop the current plan
+		if prevStateType != L && time = 0 {
+			map(_ikemenAi_planTime) := 0;
+		}
+
+		if moveType = H {
+			# Sometimes mash buttons to speed up lying recovery
+			if random < aiLevelF * 10 {
+				let pressButtons = 1;
+			}
+		} else if $panic || random < 300 {
+			# Getting up: try random commands, so one may still be buffered for a reversal when it ends
+			# Commands stay buffered briefly, so often one is ready when the get-up ends, and always when panicking
+			let randomCmd = 1;
+			let pressButtons = 1;
+		}
+	}
+
+	#===============================================================================================
+	# 5. Pick a plan, when not lying down or guarding
+	#
+	# When the last plan runs out, the first rule below that fits picks a new one
+	# Stage 6 carries it out, and other stages cut it short when the situation changes
+	#===============================================================================================
+	# Situation for plans
+
+	# Point blank: okizeme waits here, and throws and straight jumps happen here
+	let pointBlank = $bodyDist < const240p(20);
+
+	# Backed into the screen edge
+	let cornered = backEdgeBodyDist < const240p(20);
+
+	# Close to the wall behind: no jumping or dashing back
+	let nearWall = backEdgeBodyDist < const240p(60);
+
+	# Whether this tick follows a plan, and whether that plan was just picked
+	let planning = 0;
+	let planStart = 0;
+
+	if stateType != L && !$guardNow {
+		let planning = 1;
+		if map(_ikemenAi_planTime) <= 0 {
+			let planStart = 1;
+
+			if p2StateType = L {
+				#-------------------------------------------------------------------------------------
+				# Enemy down: okizeme
+				#-------------------------------------------------------------------------------------
+				if p2MoveType = H && $bodyDist < const240p(35) && random < 100 {
+					# Safe jump: jump while the enemy is still knocked down, so it lands as they get up
+					# Fixed distance: this depends on the jump, not on reach
+					let plan = "jump";
+				} else if p2MoveType != H && $pointBlank {
+					# Getting up at point blank: crouching attack, sometimes waiting to vary the timing or back dashing to bait a reversal
+					# Getting up is invulnerable until its animation ends, so attacks wait until it's about to end
+					# The back dash takes 8 ticks to input, so it starts earlier
+					let getUpLeft = -(p2, animTime);
+					if $getUpLeft >= 10 && $getUpLeft <= 13 && !$nearWall && random < aiLevelF * 25 {
+						let plan = "dashBack";
+					} else if $getUpLeft <= 6 && random < 700 {
+						let plan = "crouchAttack";
+					} else {
+						let plan = "wait";
+					}
+				} else if $pointBlank {
+					# Already at point blank: wait for the get-up
+					# Waiting gives the safe jump one roll per plan instead of one per tick
+					let plan = "wait";
+				} else {
+					# Close in while the enemy is down
+					# Standing with control and out of reach, this becomes a dash (see "Walk or dash" below)
+					let plan = "walkFwd";
+				}
+			} else if p2StateType = A && $bodyDist < const240p(70) {
+				#-------------------------------------------------------------------------------------
+				# Enemy jumping in nearby: anti-air or wait
+				#-------------------------------------------------------------------------------------
+				if random < aiLevelF * 100 {
+					# Anti-air with a random command, since a random button fails too often
+					let plan = "antiAir";
+				} else {
+					# The anti-air roll failed: wait so the guard can block the jump
+					# Picking by distance instead could walk under the jump or press a normal, which rarely beats a jump
+					let plan = "wait";
+				}
+			} else {
+				#-------------------------------------------------------------------------------------
+				# Normal play
+				# Rules are checked in order and the first that fits picks the plan
+				# The last three pick by distance: far, footsies or within reach
+				# Where one rule chooses between several plans, one roll is split into slices, so each plan's share is the gap between two numbers
+				#-------------------------------------------------------------------------------------
+				# Jump range: from where a jump-in attack still reaches, to where the jump lands just behind the enemy for a cross-up
+				# Jump distance is measured from the character's constants at round start
+				let jumpDist = map(_ikemenAi_jumpDist);
+				let jumpAttackReaches = $bodyDist < $jumpDist + $reach;
+				let jumpStopsBeforeEnemyBack = abs(p2Dist x) + (p2, const(size.ground.back)) >= $jumpDist;
+				let inJumpRange = $jumpDist > 0 && $jumpStopsBeforeEnemyBack && $jumpAttackReaches;
+
+				if $panic && random < 400 {
+					# Panic: jump in, throw out a command or mash
+					let roll = random;
+					if $roll < 300 {
+						let plan = "jump";
+					} else if $roll < 650 {
+						let plan = "fakeCmd";
+					} else {
+						let plan = "attack";
+					}
+				} else if map(_ikemenAi_attackBlocked) && ctrl && $inReach && random < aiLevelF * 60 {
+					# Own attack was blocked: wait and watch, or throw at point blank
+					# Block strings still cancel on contact, this only changes what comes after
+					if $pointBlank && random < 500 {
+						let plan = "throw";
+					} else {
+						let plan = "wait";
+					}
+				} else if $cornered && $bodyDist < p2, const(size.height) && random < aiLevelF * 40 {
+					# Cornered within the enemy's reach, taken as its height: jump out (always forward near the wall)
+					let plan = "jump";
+				} else if $lifeLead > 0 && random < min(400, $lifeLead * 8) {
+					# Winning: sometimes wait for the enemy
+					let plan = "wait";
+				} else if $inJumpRange && !(p2, ctrl) && random < 400 {
+					# Jump in while the enemy is busy, landing in front of it or crossing it up
+					let plan = "jump";
+				} else if $far {
+					# Far: mostly close the distance, more often at higher levels, sometimes zone with a special
+					# Sometimes step back or wait, since some characters expect AI movement to be unpredictable
+					let roll = random;
+					let walkFwd = 450 + aiLevelF * 60;
+					let fakeCmd = aiLevelF * 5;
+					if $roll < $walkFwd {
+						let plan = "walkFwd";
+					} else if $roll < $walkFwd + $fakeCmd {
+						let plan = "fakeCmd";
+					} else if $roll < $walkFwd + $fakeCmd + 25 {
+						let plan = "walkBack";
+					} else {
+						let plan = "wait";
+					}
+				} else if !$inReach {
+					# Footsies: mostly walk into reach, more often at higher levels, sometimes step back
+					# Pokes are rare, since attacks from out of reach whiff
+					# Sometimes step back or wait, since some characters expect AI movement to be unpredictable
+					let roll = random;
+					let walkFwd = 250 + aiLevelF * 80;
+					let attack = aiLevelF * 5;
+					if $roll < $walkFwd {
+						let plan = "walkFwd";
+					} else if $roll < $walkFwd + $attack {
+						if random < 500 {
+							let plan = "attack";
+						} else {
+							let plan = "crouchAttack";
+						}
+					} else if $roll < $walkFwd + $attack + 50 {
+						let plan = "walkBack";
+					} else {
+						let plan = "wait";
+					}
+				} else {
+					# Within reach: mostly attack, more often at higher levels, sometimes throw or jump straight up at point blank, never walk back
+					# The cap leaves room to wait, so even high levels don't attack nonstop
+					let roll = random;
+					let attackEnd = min(900, 300 + aiLevelF * 100);
+					if $pointBlank && p2StateType != A && p2MoveType != H && $roll < 150 {
+						let plan = "throw";
+					} else if $roll < $attackEnd {
+						if random < 500 {
+							let plan = "attack";
+						} else {
+							let plan = "crouchAttack";
+						}
+					} else if $pointBlank && $roll < $attackEnd + 80 {
+						let plan = "jump";
+					} else {
+						let plan = "wait";
+					}
+				}
+			}
+
+			# Walk or dash: some walks become dashes, when standing with control and out of reach
+			# Forward: often from far away, and always towards a downed enemy
+			# Back: more often at higher levels, never near the wall
+			if ctrl && stateType = S && !$inReach {
+				if $plan = "walkFwd" && (p2StateType = L || ($far && random < 500)) {
+					let plan = "dashFwd";
+				} else if $plan = "walkBack" && !$nearWall && random < aiLevelF * 50 {
+					let plan = "dashBack";
+				}
+			}
+
+			# Plan length: shorter at higher levels, half as long within reach
+			# Walks, jumps, dashes and fake commands change it in their own sections below
+			let planBase = max(2, 14 - floor(aiLevelF * 1.5));
+			if $inReach {
+				let planBase = max(2, $planBase / 2);
+			}
+			map(_ikemenAi_planTime) := randomRange($planBase, $planBase * 2 + 4);
+
+			# A blocked attack is acted on by the first plan picked with control, at most
+			if ctrl {
+				map(_ikemenAi_attackBlocked) := 0;
+			}
+		}
+	}
+	map(_ikemenAi_plan) := $plan;
+
+	# Keep holding down while committed to crouching, only while waiting so other plans' inputs aren't spoiled
+	# Not while the enemy is airborne, so jump-ins are blocked standing
+	# Back only in guard range and when the guard roll says yes, so crouch walkers don't move
+	if map(_ikemenAi_crouchHoldTime) > 0 {
+		if $canInput && stateType != L && $plan = "wait" && !$guardNow && p2StateType != A {
+			let down = 1;
+			let back = inGuardDist && map(_ikemenAi_willGuard);
+		}
+		mapAdd{map: "_ikemenAi_crouchHoldTime"; value: -1}
+	}
+
+	#===============================================================================================
+	# 6. Carry out the plan
+	# Each section: setup when the plan starts, then this tick's inputs
+	# A wait plan has no section: it holds nothing, apart from the crouch hold above
+	#===============================================================================================
+	if $planning {
+		# Attacks and throws press a button on the plan's first tick only, and a lost press waits for the next pick
+		# During a normal jump, only late in it, unless the enemy is airborne too
+		# Other air states press anytime, so flying characters can attack
+		let canPressNow = stateNo != 50 || $jumpLastThird || p2StateType = A;
+
+		switch $plan {
+		case "walkFwd":
+			# Walk forward until in reach, or to point blank against a downed enemy
+			# Walks last a while so the AI doesn't jitter
+			if $planStart {
+				map(_ikemenAi_walkTo) := ifElse(p2StateType = L, const240p(20), $reach);
+				map(_ikemenAi_planTime) := max(map(_ikemenAi_planTime), randomRange(20, 45));
+			}
+			if $canInput {
+				if $bodyDist < map(_ikemenAi_walkTo) {
+					map(_ikemenAi_planTime) := 0;
+				} else {
+					let fwd = 1;
+				}
+			}
+		case "walkBack":
+			# Walk back a little, so backing off is a step, not a retreat, and stop at the wall
+			# Walks last a while so the AI doesn't jitter
+			if $planStart {
+				map(_ikemenAi_walkTo) := $bodyDist + $reach / 2;
+				map(_ikemenAi_planTime) := max(map(_ikemenAi_planTime), randomRange(20, 45));
+			}
+			if $canInput {
+				if $bodyDist >= map(_ikemenAi_walkTo) || $cornered {
+					map(_ikemenAi_planTime) := 0;
+				} else {
+					let back = 1;
+				}
+			}
+		case "jump":
+			# Jump: hold the direction, press up on the first tick, end once airborne
+			if $planStart {
+				# Straight up at point blank, except to escape the corner
+				map(_ikemenAi_jumpUp) := ($pointBlank && !$cornered);
+				# Back only with a big life lead, never near a wall or against a downed enemy
+				map(_ikemenAi_jumpBack) := (!map(_ikemenAi_jumpUp) && $lifeLead >= 25 && !$nearWall && p2StateType != L && random < 300);
+				# Long enough to leave the ground, even if the jump comes out late
+				map(_ikemenAi_planTime) := max(map(_ikemenAi_planTime), 15);
+			}
+			if $canInput {
+				if map(_ikemenAi_jumpBack) {
+					let back = 1;
+				} else if !map(_ikemenAi_jumpUp) {
+					let fwd = 1;
+				}
+				# Only from the ground, so it never air jumps
+				if $planStart && stateType != A {
+					let up = 1;
+				}
+				if stateType = A {
+					map(_ikemenAi_planTime) := 0;
+				}
+			}
+		case "antiAir":
+			# Anti-air: random commands and a button on the first tick, like a reversal
+			if $planStart {
+				let randomCmd = 1;
+				let pressButtons = 1;
+			}
+		case "attack":
+			# Standing attack: not while crouched, which would give a crouching attack, so from a crouch it only stands up
+			if $planStart && stateType != C && $canPressNow {
+				let pressButtons = 1;
+			}
+		case "crouchAttack":
+			# Crouching attack, sometimes staying crouched for a while afterwards
+			if $planStart && $canPressNow {
+				let pressButtons = 1;
+			}
+			if $canInput {
+				let down = 1;
+				if $planStart && random < 500 {
+					map(_ikemenAi_crouchHoldTime) := randomRange(30, 90);
+				}
+			}
+		case "throw":
+			# Throw: hold forward and press a button
+			if $planStart && $canPressNow {
+				let pressButtons = 1;
+			}
+			if $canInput {
+				let fwd = 1;
+			}
+		case "dashFwd":
+			# Forward dash: release, tap, release, tap, 2 ticks each, about as fast as a player
+			# The first release makes the first tap a new press when the direction was already held
+			# A run continues when the next plan also holds forward, so dashes can also stop
+			if $planStart {
+				map(_ikemenAi_planTime) := 8;
+			}
+			if $canInput {
+				let planTime = map(_ikemenAi_planTime);
+				if $planTime = [5, 6] || $planTime = [1, 2] {
+					let fwd = 1;
+				}
+			}
+		case "dashBack":
+			# Back dash: same input as the forward dash
+			if $planStart {
+				map(_ikemenAi_planTime) := 8;
+			}
+			if $canInput {
+				let planTime = map(_ikemenAi_planTime);
+				if $planTime = [5, 6] || $planTime = [1, 2] {
+					let back = 1;
+				}
+			}
+		case "fakeCmd":
+			# Fake command: random directions held a few ticks each, like a motion, then a burst of commands
+			if $planStart {
+				map(_ikemenAi_planTime) := randomRange(8, 14) + 6;
+			}
+			# 0 back, 1 down-back, 2 down, 3 down-forward, 4 forward
+			if $canInput {
+				if $planStart || map(_ikemenAi_planTime) % 3 = 0 {
+					map(_ikemenAi_fakeDir) := randomRange(0, 4);
+				}
+				let fakeDir = map(_ikemenAi_fakeDir);
+				let back = $fakeDir <= 1;
+				let down = $fakeDir >= 1 && $fakeDir <= 3;
+				let fwd = $fakeDir >= 3;
+			}
+			# At the end: a random command and a random button each tick, like finishing the motion
+			# Many commands can't come out in the current situation, so one try often does nothing
+			if map(_ikemenAi_planTime) <= 6 {
+				let randomCmd = 1;
+				let pressButtons = 1;
+			}
+		}
+		mapAdd{map: "_ikemenAi_planTime"; value: -1}
+	}
+
+	#===============================================================================================
+	# 7. Add presses that can happen in any situation
+	#===============================================================================================
+
+	#-----------------------------------------------------------------------------------------------
+	# Punish after blockstun, or reverse after hitstun even through pressure, when within reach
+	#-----------------------------------------------------------------------------------------------
+	# A command needs no fake motion here, since a player would have buffered it during the stun
+	let canPunish = $hitEnded || ($blockEnded && p2MoveType != A);
+	let punishChance = aiLevelF * 100;
+	if $panic {
+		let punishChance = $punishChance + 300;
+	}
+	if stateType != L && $canPunish && $inReach && random < $punishChance {
+		let randomCmd = 1;
+		let pressButtons = 1;
+		map(_ikemenAi_planTime) := 0;
+	}
+
+	#-----------------------------------------------------------------------------------------------
+	# After contact (hit, block or reversal), try commands and buttons so cancels, chains and follow-ups come out
+	#-----------------------------------------------------------------------------------------------
+	# Tries often, since most random commands can't cancel the current move
+	# Stops 2 ticks before the animation ends, so a buffered command doesn't carry into recovery
+	let cancelChance = aiLevelF * 80;
+	if $panic {
+		let cancelChance = $cancelChance + 150;
+	}
+	if (moveContact || moveReversed) && animTime < -2 && random < $cancelChance {
+		let randomCmd = 1;
+		let pressButtons = 1;
+	}
+
+	#-----------------------------------------------------------------------------------------------
+	# Jump-in attack: airborne and not attacking yet
+	#-----------------------------------------------------------------------------------------------
+	# Late in a jump, unless far away
+	# Against an airborne enemy, whenever it's within reach
+	# Once an air attack connects, the contact block above takes over
+	if stateType = A && moveType = I && random < aiLevelF * 20 {
+		let airToAir = p2StateType = A && $inReach;
+		if ($jumpLastThird && !$far) || $airToAir {
+			let randomCmd = 1;
+			let pressButtons = 1;
+		}
+	}
+
+	#-----------------------------------------------------------------------------------------------
+	# Getting hit (not blocking): try recovery or send a random command for legacy AI detection
+	#-----------------------------------------------------------------------------------------------
+	# Any hit state, not just the common fall states, because some throws allow recovery from their own states
+	# Not in the last 2 ticks of a hitstun that doesn't fall, so a buffered command can't carry into neutral
+	if $inHitstun && !$randomCmd && (getHitVar(fall) || getHitVar(hittime) > 2) {
+		if random < aiLevelF * 30 {
+			let recoveryCmd = 1;
+		} else {
+			let randomCmd = 1;
+		}
+	}
+
+	#===============================================================================================
+	# 8. Pick which buttons to press
+	#===============================================================================================
+	if $canInput && $pressButtons {
+		# Usually one button, sometimes two or three at once
+		let count = 1;
+		if random < 250 {
+			let count = $count + 1;
+		}
+		if random < 80 {
+			let count = $count + 1;
+		}
+		for i = 1; $count; 1 {
+			let button = randomRange(0, 5);
+			let btnA = $btnA || $button = 0;
+			let btnB = $btnB || $button = 1;
+			let btnC = $btnC || $button = 2;
+			let btnX = $btnX || $button = 3;
+			let btnY = $btnY || $button = 4;
+			let btnZ = $btnZ || $button = 5;
+		}
+	}
+
+	#===============================================================================================
+	# 9. Send the inputs to the character and its helpers
+	#===============================================================================================
+	# NoAICheat blocks commands here, like NoAIButtonJam blocks inputs above
+	if !$canCmd {
+		let randomCmd = 0;
+		let recoveryCmd = 0;
+	}
+	for i = 0; numHelper; 1 {
+		let sendInputs = 1;
+		let targetId = ID;
+		let flip = 0;
+		if $i > 0 {
+			let sendInputs = helper(-1, $i - 1), helperVar(keyctrl);
+			let targetId = helper(-1, $i - 1), ID;
+
+			# F and B use the receiver's facing, so swap them for helpers facing the other way
+			# Input helpers often never turn
+			let flip = helper(-1, $i - 1), facing != facing;
+		}
+		if $sendInputs {
+			if $up {
+				assertInput{flag: U; redirectID: $targetId}
+			}
+			if $down {
+				assertInput{flag: D; redirectID: $targetId}
+			}
+			if ($fwd && !$flip) || ($back && $flip) {
+				assertInput{flag: F; redirectID: $targetId}
+			}
+			if ($back && !$flip) || ($fwd && $flip) {
+				assertInput{flag: B; redirectID: $targetId}
+			}
+			if $btnA {
+				assertInput{flag: a; redirectID: $targetId}
+			}
+			if $btnB {
+				assertInput{flag: b; redirectID: $targetId}
+			}
+			if $btnC {
+				assertInput{flag: c; redirectID: $targetId}
+			}
+			if $btnX {
+				assertInput{flag: x; redirectID: $targetId}
+			}
+			if $btnY {
+				assertInput{flag: y; redirectID: $targetId}
+			}
+			if $btnZ {
+				assertInput{flag: z; redirectID: $targetId}
+			}
+			if $randomCmd {
+				# A human input usually sets off several commands at once, so assert a few random ones
+				for j = 1; 3; 1 {
+					# An empty name picks a random command, and buffer.time 2 keeps it alive past state -1
+					assertCommand{name: ""; buffer.time: 2; redirectID: $targetId}
+				}
+			} else if $recoveryCmd {
+				assertCommand{name: "recovery"; buffer.time: 2; redirectID: $targetId}
+			}
+		}
+	}
+}

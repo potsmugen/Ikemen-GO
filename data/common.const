@@ -5,6 +5,7 @@
 [Constants]
 
 ; Negative state global code toggle
+Default.Enable.AI = 1
 Default.Enable.Action = 1
 Default.Enable.Dizzy = 1
 Default.Enable.GuardBreak = 1

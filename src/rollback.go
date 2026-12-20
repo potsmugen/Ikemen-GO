@@ -510,7 +510,6 @@ type RollbackSession struct {
 	inputs              map[int][MaxPlayerNo]InputBits
 	analogInputs        map[int][MaxPlayerNo][6]int8
 	config              RollbackProperties
-	testAI              [2]AiInput
 	testRandom          *rand.Rand
 	log                 RollbackLogger
 	timestamp           string
@@ -797,17 +796,9 @@ func (rs *RollbackSession) testAIButtons(player int) uint16 {
 	if rs.testRandom == nil {
 		rs.testRandom = rand.New(rand.NewPCG(uint64(uint32(sys.randseed)), 1))
 	}
-	ai := &rs.testAI[player]
-	ai.update(float32(sys.cfg.Options.Difficulty), func(min, max int32) int32 {
-		return min + rs.testRandom.Int32N(max-min+1)
-	})
-	var buttons uint16
-	for i, down := range ai.Buttons() {
-		if down {
-			buttons |= 1 << uint(i)
-		}
-	}
-	return buttons
+	// Random directions and attack buttons only, so Start/Menu don't pause or skip the test
+	mask := uint32(IB_PU | IB_PD | IB_PL | IB_PR | IB_A | IB_B | IB_C | IB_X | IB_Y | IB_Z)
+	return uint16(rs.testRandom.Uint32() & mask)
 }
 
 func NewRollbackSession(config RollbackProperties) RollbackSession {
