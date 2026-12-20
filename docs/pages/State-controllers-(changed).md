@@ -174,11 +174,11 @@ While asserted all players won't die from taking damage.
 
 #### <a name="changed_assertspecial_flag_noaibuttonjam">NoAIButtonJam</a>
 
-While asserted, disables the random direction and button jamming of Ikemen's default AI.
+While asserted, the [default AI](Miscellaneous-info.md#default_ai) sends no direction or button inputs.
 
 #### <a name="changed_assertspecial_flag_noaicheat">NoAICheat</a>
 
-While asserted, makes the player's AI unable to cheat commands, i.e. complete them without performing the respective inputs.
+While asserted, the [default AI](Miscellaneous-info.md#default_ai) doesn't assert commands, so it can't use command moves without performing the inputs.
 
 #### <a name="changed_assertspecial_flag_noailevel">NoAiLevel</a>
 

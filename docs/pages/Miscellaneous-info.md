@@ -148,6 +148,12 @@ burn = data\burn.frag
 freeze = data\freeze.frag
 ```
 
+# <a name="default_ai">Default AI</a> (nightly build only)
+
+Ikemen GO ships a default AI in `data/ai.zss`, included in the default [Common] `States` list and loaded for every character. It replaces the button jamming used by older Ikemen GO versions and scales with `AILevel` / `AILevelF`.
+
+Edit `data/ai.zss` to change how the default AI plays. A character can turn it off by setting `Default.Enable.AI` to 0 in its `[Constants]` section. The `NoAIButtonJam` AssertSpecial flag blocks its inputs and `NoAICheat` blocks its commands.
+
 # <a name="cornerpush">Corner Push</a>
 
 Ikemen's corner push slightly differs from Mugen's. Instead of only being checked at the moment a hit connects, the velocity offset is now saved and will only be applied when the target reaches the corner. This means hitting an opponent that's a bit away from the corner can still inflict corner push on the player, unlike Mugen. This change should in theory not break any Mugen characters, so it skips backward compatibility checks.
