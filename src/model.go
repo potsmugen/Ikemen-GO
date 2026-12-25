@@ -674,6 +674,67 @@ func scaleTextureToLimit(img *image.RGBA, maxDim int32) *image.RGBA {
 	return dst
 }
 
+// Custom properties of a glTF object, usually set in the modelling program
+type gltfExtras struct {
+	modelPath string
+	owner     string
+	values    map[string]interface{}
+}
+
+func newGLTFExtras(modelPath, kind string, index int, name string, extras interface{}) gltfExtras {
+	owner := fmt.Sprintf("%s %d", kind, index)
+	if name != "" {
+		owner = fmt.Sprintf("%s %q", kind, name)
+	}
+	values, _ := extras.(map[string]interface{})
+	return gltfExtras{modelPath: modelPath, owner: owner, values: values}
+}
+
+func (e gltfExtras) warnType(key, expected string) {
+	got, _ := json.Marshal(e.values[key])
+	msg := fmt.Sprintf("WARNING: Model %s: %s: %s should be %s, got %s", e.modelPath, e.owner, key, expected, got)
+	sys.appendToConsole(msg)
+	LogMessage("%s", msg)
+}
+
+func (e gltfExtras) getNumber(key string) (float64, bool) {
+	if e.values[key] == nil {
+		return 0, false
+	}
+	v, ok := e.values[key].(float64)
+	if !ok {
+		e.warnType(key, "a number")
+	}
+	return v, ok
+}
+
+func (e gltfExtras) getBool(key string, defaultValue bool) bool {
+	switch v := e.values[key].(type) {
+	case nil:
+		return defaultValue
+	case bool:
+		return v
+	case float64:
+		return v != 0
+	case string:
+		// Ikemen 1.0 could only turn these properties off with text
+		switch strings.ToLower(v) {
+		case "1", "true":
+			return true
+		case "0", "false":
+			return false
+		}
+	}
+	e.warnType(key, "a boolean")
+	return defaultValue
+}
+
+func (e gltfExtras) readFloat(key string, prop *GLTFAnimatableProperty) {
+	if v, ok := e.getNumber(key); ok {
+		prop.restAt(float32(v))
+	}
+}
+
 func loadglTFModel(filepath string) (_ *Model, err error) {
 	// Broken files can point to data that doesn't exist
 	defer func() {
@@ -1058,36 +1119,16 @@ func loadglTFModel(filepath string) (_ *Model, err error) {
 					newLight.color.restAt([3]float32{(float32)(colors[0].(float64)), (float32)(colors[1].(float64)), (float32)(colors[2].(float64))})
 				}
 
-				if extraParams, ok := params["extras"]; ok {
-
-					v, ok := extraParams.(map[string]interface{})
-					if ok {
-						if v["shadowMapNear"] != nil {
-							newLight.shadowMapNear.restAt((float32)(v["shadowMapNear"].(float64)))
-						}
-						if v["shadowMapFar"] != nil {
-							newLight.shadowMapFar.restAt((float32)(v["shadowMapFar"].(float64)))
-						}
-						if v["shadowMapBottom"] != nil {
-							newLight.shadowMapBottom.restAt((float32)(v["shadowMapBottom"].(float64)))
-						}
-						if v["shadowMapTop"] != nil {
-							newLight.shadowMapTop.restAt((float32)(v["shadowMapTop"].(float64)))
-						}
-						if v["shadowMapLeft"] != nil {
-							newLight.shadowMapLeft.restAt((float32)(v["shadowMapLeft"].(float64)))
-						}
-						if v["shadowMapRight"] != nil {
-							newLight.shadowMapRight.restAt((float32)(v["shadowMapRight"].(float64)))
-						}
-						if v["shadowMapBias"] != nil {
-							newLight.shadowMapBias.restAt((float32)(v["shadowMapBias"].(float64)))
-						}
-						if v["shadowPCFStrength"] != nil {
-							newLight.shadowPCFStrength.restAt((float32)(v["shadowPCFStrength"].(float64)))
-						}
-					}
-				}
+				lightName, _ := params["name"].(string)
+				extras := newGLTFExtras(filepath, "light", len(mdl.lights), lightName, params["extras"])
+				extras.readFloat("shadowMapNear", &newLight.shadowMapNear)
+				extras.readFloat("shadowMapFar", &newLight.shadowMapFar)
+				extras.readFloat("shadowMapBottom", &newLight.shadowMapBottom)
+				extras.readFloat("shadowMapTop", &newLight.shadowMapTop)
+				extras.readFloat("shadowMapLeft", &newLight.shadowMapLeft)
+				extras.readFloat("shadowMapRight", &newLight.shadowMapRight)
+				extras.readFloat("shadowMapBias", &newLight.shadowMapBias)
+				extras.readFloat("shadowPCFStrength", &newLight.shadowPCFStrength)
 				mdl.lights = append(mdl.lights, newLight)
 			}
 		}
@@ -1488,9 +1529,6 @@ func loadglTFModel(filepath string) (_ *Model, err error) {
 			}
 		}
 		node.trans = TransNone
-		node.castShadow = true
-		node.zTest = true
-		node.zWrite = true
 		node.meshOutline = GLTFAnimatableProperty{isAnimated: false, restValue: float32(0.0)}
 		if n.Extensions != nil {
 			if l, ok := n.Extensions["KHR_lights_punctual"]; ok {
@@ -1512,74 +1550,49 @@ func loadglTFModel(filepath string) (_ *Model, err error) {
 				node.shadowPCFStrength = GLTFAnimatableProperty{isAnimated: false, restValue: float32(0.0)}
 			}
 		}
-		if n.Extras != nil {
-			v, ok := n.Extras.(map[string]interface{})
-			if ok {
-				switch v["trans"] {
-				case "ADD":
-					node.trans = TransAdd
-				case "SUB":
-					node.trans = TransReverseSubtract
-				case "MUL":
-					node.trans = TransMul
-				case "NONE":
-					node.trans = TransNone
-				}
-				if v["disableZTest"] != nil && v["disableZTest"] != "0" && v["disableZTest"] != "false" {
-					node.zTest = false
-				}
-				if v["disableZWrite"] != nil && v["disableZWrite"] != "0" && v["disableZWrite"] != "false" {
-					node.zWrite = false
-				}
-				if v["castShadow"] != nil && (v["castShadow"] == "0" || v["castShadow"] == "false") {
-					node.castShadow = false
-				}
-				if v["shadowPCFStrength"] != nil {
-					node.shadowPCFStrength.restAt((float32)(v["shadowPCFStrength"].(float64)))
-				}
-				if v["shadowMapNear"] != nil {
-					node.shadowMapNear.restAt((float32)(v["shadowMapNear"].(float64)))
-				}
-				if v["shadowMapFar"] != nil {
-					node.shadowMapFar.restAt((float32)(v["shadowMapFar"].(float64)))
-				}
-				if v["shadowMapBottom"] != nil {
-					node.shadowMapBottom.restAt((float32)(v["shadowMapBottom"].(float64)))
-				}
-				if v["shadowMapTop"] != nil {
-					node.shadowMapTop.restAt((float32)(v["shadowMapTop"].(float64)))
-				}
-				if v["shadowMapLeft"] != nil {
-					node.shadowMapLeft.restAt((float32)(v["shadowMapLeft"].(float64)))
-				}
-				if v["shadowMapRight"] != nil {
-					node.shadowMapRight.restAt((float32)(v["shadowMapRight"].(float64)))
-				}
-				if v["shadowMapBias"] != nil {
-					node.shadowMapBias.restAt((float32)(v["shadowMapBias"].(float64)))
-				}
-				if v["id"] != nil {
-					node.id = uint32(v["id"].(float64))
-				}
-				if v["layerNumber"] != nil {
-					node.layerNumber = new(int)
-					*node.layerNumber = int(v["layerNumber"].(float64))
-				}
-				if v["meshOutline"] != nil {
-					node.meshOutline.restAt((float32)(v["meshOutline"].(float64)))
-				}
+		extras := newGLTFExtras(filepath, "node", idx, n.Name, n.Extras)
+		trans, _ := extras.values["trans"].(string)
+		switch strings.ToUpper(trans) {
+		case "ADD":
+			node.trans = TransAdd
+		case "SUB":
+			node.trans = TransReverseSubtract
+		case "MUL":
+			node.trans = TransMul
+		case "NONE":
+			node.trans = TransNone
+		default:
+			if extras.values["trans"] != nil {
+				extras.warnType("trans", "ADD, SUB, MUL or NONE")
 			}
 		}
+		node.zTest = !extras.getBool("disableZTest", false)
+		node.zWrite = !extras.getBool("disableZWrite", false)
+		node.castShadow = extras.getBool("castShadow", true)
+		extras.readFloat("shadowMapNear", &node.shadowMapNear)
+		extras.readFloat("shadowMapFar", &node.shadowMapFar)
+		extras.readFloat("shadowMapBottom", &node.shadowMapBottom)
+		extras.readFloat("shadowMapTop", &node.shadowMapTop)
+		extras.readFloat("shadowMapLeft", &node.shadowMapLeft)
+		extras.readFloat("shadowMapRight", &node.shadowMapRight)
+		extras.readFloat("shadowMapBias", &node.shadowMapBias)
+		extras.readFloat("shadowPCFStrength", &node.shadowPCFStrength)
+		if v, ok := extras.getNumber("id"); ok {
+			node.id = uint32(v)
+		}
+		if v, ok := extras.getNumber("layerNumber"); ok {
+			node.layerNumber = new(int)
+			*node.layerNumber = int(v)
+		}
+		extras.readFloat("meshOutline", &node.meshOutline)
 		node.transformChanged = true
 	}
 	mdl.animationTimeStamps = map[uint32][]float32{}
-	for _, a := range doc.Animations {
+	for idx, a := range doc.Animations {
 		anim := &GLTFAnimation{}
 		mdl.animations = append(mdl.animations, anim)
 		anim.duration = 0
 		anim.name = a.Name
-		anim.enabled = true
-		anim.defaultEnabled = true
 		anim.loopCount = -1
 		anim.loop = 0
 		for _, c := range a.Channels {
@@ -1672,21 +1685,15 @@ func loadglTFModel(filepath string) (_ *Model, err error) {
 				}
 			}
 		}
-		if a.Extras != nil {
-			v, ok := a.Extras.(map[string]interface{})
-			if ok {
-				if v["id"] != nil {
-					anim.id = uint32(v["id"].(float64))
-				}
-				if v["loopCount"] != nil {
-					anim.loopCount = int32(v["loopCount"].(float64))
-				}
-				if v["enabled"] != nil {
-					anim.enabled = v["enabled"] != "0" && v["enabled"] != "false"
-					anim.defaultEnabled = anim.enabled
-				}
-			}
+		extras := newGLTFExtras(filepath, "animation", idx, a.Name, a.Extras)
+		if v, ok := extras.getNumber("id"); ok {
+			anim.id = uint32(v)
 		}
+		if v, ok := extras.getNumber("loopCount"); ok {
+			anim.loopCount = int32(v)
+		}
+		anim.enabled = extras.getBool("enabled", true)
+		anim.defaultEnabled = anim.enabled
 	}
 	for _, s := range doc.Skins {
 		var skin = &Skin{}
