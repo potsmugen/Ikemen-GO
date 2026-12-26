@@ -1827,7 +1827,7 @@ func (sl ShadowList) draw(x, y, camScl float32) {
 		}
 
 		// With a shearing effect, the Y position should also affect the X position when not grounded
-		if xshear != 0 && s.pos[1] != 0 {
+		if xshear != 0 {
 			offsetX += (-s.pos[1] + s.groundLevel) * xshear * Sign(yscale)
 		}
 
@@ -2118,7 +2118,7 @@ func (rl ReflectionList) draw(x, y, camScl float32) {
 		}
 
 		// With a shearing effect, the Y position should also affect the X position when not grounded
-		if xshear != 0 && s.pos[1] != 0 {
+		if xshear != 0 {
 			offsetX += (-s.pos[1] + s.groundLevel) * xshear * Sign(yscale)
 		}
 
