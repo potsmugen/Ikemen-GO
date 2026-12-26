@@ -816,15 +816,12 @@ func (bg backGround) drawTransformed(pos [2]float32, drawscl, bgscl, stglscl flo
 		bg.anim.scale_y = 1
 	}
 
-	// Xshear offset correction
-	xsoffset := -bg.xshear * Sign(bg.scalestart[1]) * (float32(bg.anim.spr.Offset[1]) * scly)
-
 	// Choose render origin: top-left for motif/storyboard videos, center for everything else
 	var rcx float32
 	if bg._type != BG_Video || isStage {
 		rcx = sys.gameWidth / 2
 	}
-	drawX, drawY, facing := x-xsoffset, y, float32(1)
+	drawX, drawY, facing := x, y, float32(1)
 	if applyTransform {
 		rcx = 0
 		sclx *= transform.scale[0]
@@ -837,6 +834,7 @@ func (bg backGround) drawTransformed(pos [2]float32, drawscl, bgscl, stglscl flo
 		facing = Sign(transform.scale[0])
 		bg.rot.angle *= facing
 		bg.rot.yangle *= facing
+		bg.xshear *= facing
 	}
 
 	stackedPfx := bg.palfx.withStacked(sys.bgPalFX, bg.anim.transType,
@@ -844,11 +842,16 @@ func (bg backGround) drawTransformed(pos [2]float32, drawscl, bgscl, stglscl flo
 
 	// Parallax rastering is expressed as a shear, on top of the BG's own xshear
 	xShear := xras*x/(Abs(ys*ys3)*lscl[1]*float32(bg.anim.spr.Size[1])*bg.scalestart[1])*
-		xRecip*bg.scalestart[1] - bg.xshear
+		xRecip*bg.scalestart[1]*sclx - bg.xshear
 
 	xScale := bg.xscale[0] * bgscl * (scalestartX + xs) * xs3
 	xBottomScale := xbs * bgscl * (scalestartX + xs) * xs3
 	yScale := ys * ys3
+
+	// Xshear offset correction
+	xsoffset := bg.anim.shearOffset(-bg.xshear, yScale*scly/sclx)
+	drawX -= xsoffset
+
 	// MUGEN applies the BG scale after rotation around the sprite's horizontal center
 	// Keep other parallax transformations on their existing paths
 	bg.anim.parallaxRot = false
@@ -864,7 +867,7 @@ func (bg backGround) drawTransformed(pos [2]float32, drawscl, bgscl, stglscl flo
 		drawX -= bg.xofs * bgscl
 	}
 
-	bg.anim.Draw(&rect, drawX, drawY, sclx, scly, xScale, xBottomScale, yScale, xShear*sclx,
+	bg.anim.Draw(&rect, drawX, drawY, sclx, scly, xScale, xBottomScale, yScale, xShear,
 		bg.rot, rcx, [2]float32{0, 0}, stackedPfx, facing, [2]float32{1, 1},
 		int32(bg.projection), bg.fLength*bgscl, nil, bg.customShader.renderData(bg.enabled && !sys.stage.paused()))
 }

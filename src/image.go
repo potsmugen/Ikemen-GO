@@ -1694,34 +1694,20 @@ func (s *Sprite) Draw(x, y, xscale, yscale float32, rxadd float32, rot Rotation,
 		return
 	}
 
-	x += float32(sys.gameWidth-320)/2 - xscale*float32(s.Offset[0])
-	y += float32(sys.gameHeight-240) - yscale*float32(s.Offset[1])
-	var rcx, rcy float32
-
-	if rot.IsZero() {
-		if xscale < 0 {
-			x *= -1
-		}
-		if yscale < 0 {
-			y *= -1
-		}
-		rcx, rcy = rcx*sys.widthScale, 0
-	} else {
-		rcx, rcy = (x+rcx)*sys.widthScale, y*sys.heightScale
-		x, y = Abs(xscale)*float32(s.Offset[0]), Abs(yscale)*float32(s.Offset[1])
-	}
+	x += float32(sys.gameWidth-320) / 2
+	y += float32(sys.gameHeight - 240)
 
 	rp := RenderParams{
 		tex:            s.Tex,
 		paltex:         s.PalTex,
 		size:           s.Size,
-		x:              -x * sys.widthScale,
-		y:              -y * sys.heightScale,
+		x:              Abs(xscale) * float32(s.Offset[0]) * sys.widthScale,
+		y:              Abs(yscale) * float32(s.Offset[1]) * sys.heightScale,
 		tile:           notiling,
 		xts:            xscale * sys.widthScale,
 		xbs:            xscale * sys.widthScale,
 		ys:             yscale * sys.heightScale,
-		rxadd:          rxadd,
+		rxadd:          rxadd * sys.widthScale / sys.heightScale,
 		xas:            1,
 		yas:            1,
 		rot:            rot,
@@ -1731,12 +1717,10 @@ func (s *Sprite) Draw(x, y, xscale, yscale float32, rxadd float32, rot Rotation,
 		mask:           0,
 		pfx:            fx,
 		window:         window,
-		rcx:            rcx,
-		rcy:            rcy,
+		rcx:            x * sys.widthScale,
+		rcy:            y * sys.heightScale,
 		projectionMode: projectionMode,
 		fLength:        fLength * sys.heightScale,
-		xOffset:        -xscale * float32(s.Offset[0]),
-		yOffset:        -yscale * float32(s.Offset[1]),
 	}
 	RenderSprite(rp)
 }
