@@ -520,7 +520,7 @@ func applyProjection(modelview mgl.Mat4, rp RenderParams, n int, botdist, dy flo
 		modelview = modelview.Mul4(mgl.Translate3D(rp.rcx-float32(sys.scrrect[2])/2.0-rp.xOffset, rp.rcy-float32(sys.scrrect[3])/2.0+rp.yOffset, rp.fLength))
 		modelview = modelview.Mul4(matrix)
 		modelview = modelview.Mul4(mgl.Frustum(-float32(sys.scrrect[2])/2/rp.fLength, float32(sys.scrrect[2])/2/rp.fLength, -float32(sys.scrrect[3])/2/rp.fLength, float32(sys.scrrect[3])/2/rp.fLength, 1.0, 65535))
-		return modelview.Mul4(mgl.Translate3D(rp.xOffset+float32(n)*botdist, -rp.yOffset+dy, -rp.fLength))
+		return modelview.Mul4(mgl.Translate3D(rp.xOffset+rp.rcOffset[0]+float32(n)*botdist, -rp.yOffset+rp.rcOffset[1]+dy, -rp.fLength))
 	}
 
 	return modelview
