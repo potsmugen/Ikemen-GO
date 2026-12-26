@@ -856,15 +856,18 @@ func (bg backGround) drawTransformed(pos [2]float32, drawscl, bgscl, stglscl flo
 	// Keep other parallax transformations on their existing paths
 	bg.anim.parallaxRot = false
 	if !applyTransform && bg._type == BG_Parallax {
-		_, _, angle := bg.anim.drawSub1(bg.rot.angle, facing)
-		rectangular := bg.width[0] > 0 && bg.width[0] == bg.width[1] && xScale == xBottomScale
+		_, v, angle := bg.anim.drawSub1(bg.rot.angle, facing)
+		hasWidth := bg.width[0] > 0 && bg.width[1] > 0
 		tiled := bg.anim.tile.xflag != 0 || bg.anim.tile.yflag != 0
 		rotated := bg.projection == Projection_Orthographic && bg.rot.xangle == 0 && bg.rot.yangle == 0 && angle != 0
 
-		bg.anim.parallaxRot = rectangular && !tiled && rotated
-	}
-	if bg.anim.parallaxRot {
-		drawX -= bg.xofs * bgscl
+		bg.anim.parallaxRot = hasWidth && !tiled && rotated
+		if bg.anim.parallaxRot && xScale != 0 && yScale*scly*v != 0 && bg.anim.spr.Size[1] != 0 {
+			drawX -= bg.xofs * bgscl
+			// The wider end of a tapered BG also scrolls faster
+			height := Abs(yScale*scly*v) * float32(bg.anim.spr.Size[1])
+			xShear += (x - bg.xofs*bgscl) * (xBottomScale/xScale - 1) * sclx / height
+		}
 	}
 
 	bg.anim.Draw(&rect, drawX, drawY, sclx, scly, xScale, xBottomScale, yScale, xShear,
