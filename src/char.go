@@ -278,7 +278,6 @@ func (dc *DebugClsn) draw(color uint32, blendAlpha [2]int32) {
 			xts:            c[2] * sys.widthScale,
 			xbs:            c[2] * sys.widthScale,
 			ys:             c[3] * sys.heightScale,
-			vs:             1,
 			rxadd:          0,
 			xas:            1,
 			yas:            1,
