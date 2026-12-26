@@ -574,14 +574,6 @@ func transformTextQuad(x1, y1, x2, y2, x3, y3, x4, y4, rxadd float32,
 	tlx, tly := toSpriteSpace(x2, y2)
 
 	rp := RenderParams{
-		size:           [2]uint16{1, 1},
-		tile:           notiling,
-		xts:            trx - tlx,
-		xbs:            brx - blx,
-		ys:             try - bry,
-		rxadd:          rxadd,
-		xas:            1,
-		yas:            1,
 		rot:            rot,
 		rcx:            rcx * sx,
 		rcy:            -rcy * sy,
@@ -589,11 +581,12 @@ func transformTextQuad(x1, y1, x2, y2, x3, y3, x4, y4, rxadd float32,
 		fLength:        fLength * sy,
 	}
 
-	// Match the sprite path by shifting the bottom edge
-	if rp.rxadd != 0 {
-		blx += rp.rxadd * rp.ys
-		brx = blx + rp.xbs
-	}
+	// Make the text lean as a whole, around its position
+	rxadd *= sx / sy
+	blx -= rxadd * (bly - rp.rcy)
+	brx -= rxadd * (bry - rp.rcy)
+	trx -= rxadd * (try - rp.rcy)
+	tlx -= rxadd * (tly - rp.rcy)
 
 	if !rp.rot.IsZero() {
 		modelview := mgl.Translate3D(0, screenH, 0)
@@ -653,7 +646,7 @@ func appendTransformedQuadTriangles(batch []float32, mat mgl.Mat4, x1, y1, x2, y
 }
 
 // Draws or accumulates every visible horizontal tile of one row
-func emitHTiles(batch *[]float32, modelview mgl.Mat4, x1, y1, x2, y2, x3, y3, x4, y4, dy, width float32, rp RenderParams) {
+func emitHTiles(batch *[]float32, modelview mgl.Mat4, x1, y1, x2, y2, x3, y3, x4, y4, dx, dy, width float32, rp RenderParams) {
 	//            p3
 	//    p4 o-----o-----o- - -o
 	//      /      |      \     ` .
@@ -710,6 +703,13 @@ func emitHTiles(batch *[]float32, modelview mgl.Mat4, x1, y1, x2, y2, x3, y3, x4
 	}
 	trapez := Abs(Abs(rp.xts)-Abs(rp.xbs)) > 0.001
 
+	// Rows moved sideways by shear also rotate around their own center
+	// The perspective2 camera doesn't move with them
+	if !trapez {
+		rp.rcx += dx
+		rp.xOffset += dx
+	}
+
 	// Collect or draw all quads in one loop
 	for n := left; n < right; n++ {
 		x1d, x2d := x1+float32(n)*botdist, x2+float32(n)*botdist
@@ -746,9 +746,11 @@ func emitHTiles(batch *[]float32, modelview mgl.Mat4, x1, y1, x2, y2, x3, y3, x4
 // Drives the Y-tiling loops and emits each visible row through emitHTiles
 // batch is nil for immediate draws, otherwise it is the vertex scratch being grown
 func emitTiles(batch *[]float32, modelview mgl.Mat4, rp RenderParams, x1, y1, x2, y2, x3, y3, x4, y4 float32) {
+	// The space between rows leans too
+	gap := rp.ys * ((float32(rp.tile.yspacing)+float32(rp.size[1]))/rp.yas - float32(rp.size[1]))
+	gapShear := rp.rxadd * gap
+
 	if rp.tile.yflag == 1 && rp.xbs != 0 {
-		x1 += rp.rxadd * rp.ys * float32(rp.size[1])
-		x2 = x1 + rp.xbs*float32(rp.size[0])
 		x1d, y1d, x2d, y2d, x3d, y3d, x4d, y4d := x1, y1, x2, y2, x3, y3, x4, y4
 		n := 0
 
@@ -756,7 +758,9 @@ func emitTiles(batch *[]float32, modelview mgl.Mat4, rp RenderParams, x1, y1, x2
 		xy := tileScratch[:0]
 
 		for {
-			x1d, y1d = x4d, y4d+rp.ys*((float32(rp.tile.yspacing)+float32(rp.size[1]))/rp.yas-float32(rp.size[1]))
+			x3d -= gapShear
+			x4d -= gapShear
+			x1d, y1d = x4d, y4d+gap
 			x2d, y2d = x3d, y1d
 			x3d = x4d - rp.rxadd*rp.ys*float32(rp.size[1]) + (rp.xts/rp.xbs)*(x3d-x4d)
 			y3d = y2d + rp.ys*float32(rp.size[1])
@@ -783,7 +787,7 @@ func emitTiles(batch *[]float32, modelview mgl.Mat4, rp RenderParams, x1, y1, x2
 			x1d, x2d, x3d, x4d, y1d, y2d, y3d, y4d, xy = xy[len(xy)-8], xy[len(xy)-7], xy[len(xy)-6], xy[len(xy)-5], xy[len(xy)-4], xy[len(xy)-3], xy[len(xy)-2], xy[len(xy)-1], xy[:len(xy)-8]
 			if (0 > y1d || 0 > y4d) &&
 				(y1d > float32(-sys.scrrect[3]) || y4d > float32(-sys.scrrect[3])) {
-				emitHTiles(batch, modelview, x1d, y1d, x2d, y2d, x3d, y3d, x4d, y4d, y1d-y1, float32(rp.size[0]), rp)
+				emitHTiles(batch, modelview, x1d, y1d, x2d, y2d, x3d, y3d, x4d, y4d, x1d-x1, y1d-y1, float32(rp.size[0]), rp)
 			}
 		}
 
@@ -792,10 +796,8 @@ func emitTiles(batch *[]float32, modelview mgl.Mat4, rp RenderParams, x1, y1, x2
 	}
 
 	if rp.tile.yflag == 0 || rp.xts != 0 {
-		x1 += rp.rxadd * rp.ys * float32(rp.size[1])
-		x2 = x1 + rp.xbs*float32(rp.size[0])
 		n := rp.tile.yflag
-		oy := y1
+		ox, oy := x1, y1
 		for {
 			if rp.ys*((float32(rp.tile.yspacing)+float32(rp.size[1]))/rp.yas) > 0 {
 				if y1 <= float32(-sys.scrrect[3]) && y4 <= float32(-sys.scrrect[3]) {
@@ -806,7 +808,7 @@ func emitTiles(batch *[]float32, modelview mgl.Mat4, rp RenderParams, x1, y1, x2
 			}
 			if (0 > y1 || 0 > y4) &&
 				(y1 > float32(-sys.scrrect[3]) || y4 > float32(-sys.scrrect[3])) {
-				emitHTiles(batch, modelview, x1, y1, x2, y2, x3, y3, x4, y4, y1-oy, float32(rp.size[0]), rp)
+				emitHTiles(batch, modelview, x1, y1, x2, y2, x3, y3, x4, y4, x1-ox, y1-oy, float32(rp.size[0]), rp)
 			}
 			if rp.tile.yflag != 1 && n != 0 {
 				n--
@@ -814,7 +816,9 @@ func emitTiles(batch *[]float32, modelview mgl.Mat4, rp RenderParams, x1, y1, x2
 			if n == 0 {
 				break
 			}
-			x4, y4 = x1, y1-rp.ys*((float32(rp.tile.yspacing)+float32(rp.size[1]))/rp.yas-float32(rp.size[1]))
+			x1 += gapShear
+			x2 += gapShear
+			x4, y4 = x1, y1-gap
 			x3, y3 = x2, y4
 			x2 = x1 + rp.rxadd*rp.ys*float32(rp.size[1]) + (rp.xbs/rp.xts)*(x2-x1)
 			y2 = y3 - rp.ys*float32(rp.size[1])
@@ -871,8 +875,7 @@ func renderSpriteQuad(modelview mgl.Mat4, rp RenderParams) {
 	rotated := !rp.rot.IsZero()
 
 	// Shear goes before rotation, so that sprites keep their shape when they rotate
-	// Tiled sprites handle it on their own
-	if rp.rxadd != 0 && !tiled {
+	if rp.rxadd != 0 {
 		x1 += rp.rxadd * rp.ys * float32(rp.size[1])
 		x2 = x1 + rp.xbs*float32(rp.size[0])
 	}

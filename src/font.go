@@ -644,23 +644,27 @@ func (f *Fnt) drawChar(
 	rp.x = -x * sys.widthScale
 	rp.y = -y * sys.heightScale
 
+	// Make the text lean as a whole instead of each character on its own
+	rp.rcx -= rp.rxadd * rp.y * Sign(rp.ys)
+
 	RenderSprite(rp)
 	return float32(spr.Size[0]) * xscl
 }
 
-func (f *Fnt) Print(txt string, x, y, xscl, yscl, rxadd float32, rot Rotation, projectionMode int32, fLength float32, bank, align int32,
+// lineY is the distance of a line from the text's position, which stays the center of shear and rotation
+func (f *Fnt) Print(txt string, x, y, lineY, xscl, yscl, rxadd float32, rot Rotation, projectionMode int32, fLength float32, bank, align int32,
 	window *[4]int32, palfx *PalFX, frgba [4]float32) {
 	if !sys.frameSkip {
 		if f.Type == "truetype" {
-			f.DrawTtf(txt, x, y, xscl, yscl, rxadd, rot, projectionMode, fLength, align, true, window, frgba, TT_default, [2]int32{255, 0}, palfx, 0, CustomShaderRenderData{})
+			f.DrawTtf(txt, x, y, lineY, xscl, yscl, rxadd, rot, projectionMode, fLength, align, true, window, frgba, TT_default, [2]int32{255, 0}, palfx, 0, CustomShaderRenderData{})
 		} else {
-			f.DrawText(txt, x, y, xscl, yscl, rxadd, rot, projectionMode, fLength, bank, align, window, frgba, TT_default, [2]int32{255, 0}, palfx, 0, CustomShaderRenderData{})
+			f.DrawText(txt, x, y, lineY, xscl, yscl, rxadd, rot, projectionMode, fLength, bank, align, window, frgba, TT_default, [2]int32{255, 0}, palfx, 0, CustomShaderRenderData{})
 		}
 	}
 }
 
 // Draws the given text with the current font sprites
-func (f *Fnt) DrawText(txt string, x, y, xscl, yscl, rxadd float32,
+func (f *Fnt) DrawText(txt string, x, y, lineY, xscl, yscl, rxadd float32,
 	rot Rotation, projectionMode int32, fLength float32, bank, align int32, window *[4]int32,
 	frgba [4]float32, trans TransType, alpha [2]int32, palfx *PalFX, spacingXAdd int32, shader CustomShaderRenderData) {
 
@@ -685,22 +689,17 @@ func (f *Fnt) DrawText(txt string, x, y, xscl, yscl, rxadd float32,
 		return c
 	}, txt)
 
-	x += float32(f.offset[0])*xscl + float32(sys.gameWidth-320)/2
-	y += float32(f.offset[1]-int32(f.Size[1])+1)*yscl + float32(sys.gameHeight-240)
+	// Shear and rotation happen around the text's position
+	rcx := (x + float32(sys.gameWidth-320)/2) * sys.widthScale
+	rcy := (y + float32(sys.gameHeight-240)) * sys.heightScale
 
-	var rcx, rcy float32
-
-	if rot.IsZero() {
-		if xscl < 0 {
-			x *= -1
-		}
-		if yscl < 0 {
-			y *= -1
-		}
-		rcx, rcy = rcx*sys.widthScale, 0
-	} else {
-		rcx, rcy = (x+rcx)*sys.widthScale, y*sys.heightScale
-		x, y = Abs(xscl)*float32(f.offset[0]), Abs(yscl)*float32(f.offset[1])
+	x = float32(f.offset[0]) * xscl
+	y = float32(f.offset[1]-int32(f.Size[1])+1)*yscl + lineY
+	if xscl < 0 {
+		x *= -1
+	}
+	if yscl < 0 {
+		y *= -1
 	}
 
 	if align == 0 {
@@ -749,7 +748,7 @@ func (f *Fnt) DrawText(txt string, x, y, xscl, yscl, rxadd float32,
 		xts:            xscl * sys.widthScale,
 		xbs:            xscl * sys.widthScale,
 		ys:             yscl * sys.heightScale,
-		rxadd:          rxadd,
+		rxadd:          rxadd * sys.widthScale / sys.heightScale,
 		xas:            1,
 		yas:            1,
 		rot:            rot,
@@ -773,7 +772,7 @@ func (f *Fnt) DrawText(txt string, x, y, xscl, yscl, rxadd float32,
 	}
 }
 
-func (f *Fnt) DrawTtf(txt string, x, y, xscl, yscl, rxadd float32, rot Rotation,
+func (f *Fnt) DrawTtf(txt string, x, y, lineY, xscl, yscl, rxadd float32, rot Rotation,
 	projectionMode int32, fLength float32, align int32,
 	blend bool, window *[4]int32, frgba [4]float32, trans TransType, alpha [2]int32, palfx *PalFX, spacingXAdd float32, shader CustomShaderRenderData) {
 
@@ -785,7 +784,10 @@ func (f *Fnt) DrawTtf(txt string, x, y, xscl, yscl, rxadd float32, rot Rotation,
 		f.ttf.UpdateResolution(int(sys.gameWidth), int(sys.gameHeight))
 	}
 
-	x += float32(f.offset[0])*xscl + float32(sys.gameWidth-320)/2
+	x += float32(sys.gameWidth-320) / 2
+	rcx, rcy := x, y
+	x += float32(f.offset[0]) * xscl
+	y += lineY
 	//y += float32(f.offset[1]-int32(f.Size[1])+1)*yscl + float32(sys.gameHeight-240)
 
 	// Use same window as sprites and let the renderer handle it
@@ -817,7 +819,7 @@ func (f *Fnt) DrawTtf(txt string, x, y, xscl, yscl, rxadd float32, rot Rotation,
 			f.ttf.SetBlending(eq, src, dst)
 			f.ttf.SetColor(frgba[0], frgba[1], frgba[2], a)
 			f.ttf.Printf(x, y, xscl, yscl, spacingXAdd, align, true, *window,
-				rxadd, rot, projectionMode, fLength, x, y, "%s", txt)
+				rxadd, rot, projectionMode, fLength, rcx, rcy, "%s", txt)
 		}, blendMode, blendAlpha, false, &spfx, true)
 		return
 	}
@@ -825,7 +827,7 @@ func (f *Fnt) DrawTtf(txt string, x, y, xscl, yscl, rxadd float32, rot Rotation,
 	f.ttf.SetBlending(BlendAdd, BlendSrcAlpha, BlendOneMinusSrcAlpha)
 	f.ttf.SetColor(frgba[0], frgba[1], frgba[2], frgba[3])
 	f.ttf.Printf(x, y, xscl, yscl, spacingXAdd, align, blend, *window,
-		rxadd, rot, projectionMode, fLength, x, y,
+		rxadd, rot, projectionMode, fLength, rcx, rcy,
 		"%s", txt) //x, y, scale, spacingXAdd, align, blend, window, transform, string, printf args
 }
 
@@ -1597,19 +1599,15 @@ func (ts *TextSprite) draw(ln int16, clip *[4]int32) {
 			continue
 		}
 
-		newY := ts.y + float32(i)*((float32(ts.fnt.Size[1])+float32(ts.fnt.Spacing[1])+ts.textSpacing[1])*ts.yscl)
-
-		// Xshear offset correction
-		xshear := -ts.xshear
-		xsoffset := xshear * (float32(ts.fnt.offset[1]) * ts.yscl)
+		lineY := float32(i) * (float32(ts.fnt.Size[1]) + float32(ts.fnt.Spacing[1]) + ts.textSpacing[1]) * ts.yscl
 
 		// Draw the visible line
 		if ts.fnt.Type == "truetype" {
-			ts.fnt.DrawTtf(line[:charsToShow], ts.x+ts.vel[0]-xsoffset+phantomX, newY+ts.vel[1], ts.xscl, ts.yscl,
-				xshear, ts.rot, ts.projection, fLength, ts.align, true, &window, ts.frgba, ts.trans, ts.alpha, ts.palfx, float32(spacingXAdd), ts.customShader.renderData(true))
+			ts.fnt.DrawTtf(line[:charsToShow], ts.x+ts.vel[0]+phantomX, ts.y+ts.vel[1], lineY, ts.xscl, ts.yscl,
+				-ts.xshear, ts.rot, ts.projection, fLength, ts.align, true, &window, ts.frgba, ts.trans, ts.alpha, ts.palfx, float32(spacingXAdd), ts.customShader.renderData(true))
 		} else {
-			ts.fnt.DrawText(line[:charsToShow], ts.x+ts.vel[0]-xsoffset+phantomX, newY+ts.vel[1], ts.xscl, ts.yscl,
-				xshear, ts.rot, ts.projection, fLength, ts.bank, ts.align, &window, ts.frgba, ts.trans, ts.alpha, ts.palfx, spacingXAdd, ts.customShader.renderData(true))
+			ts.fnt.DrawText(line[:charsToShow], ts.x+ts.vel[0]+phantomX, ts.y+ts.vel[1], lineY, ts.xscl, ts.yscl,
+				-ts.xshear, ts.rot, ts.projection, fLength, ts.bank, ts.align, &window, ts.frgba, ts.trans, ts.alpha, ts.palfx, spacingXAdd, ts.customShader.renderData(true))
 		}
 
 		totalCharsShown += charsToShow
