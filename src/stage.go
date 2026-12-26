@@ -818,9 +818,6 @@ func (bg backGround) drawTransformed(pos [2]float32, drawscl, bgscl, stglscl flo
 
 	// Xshear offset correction
 	xsoffset := -bg.xshear * Sign(bg.scalestart[1]) * (float32(bg.anim.spr.Offset[1]) * scly)
-	if bg.rot.angle != 0 {
-		xsoffset /= bg.rot.angle
-	}
 
 	// Choose render origin: top-left for motif/storyboard videos, center for everything else
 	var rcx float32
@@ -867,7 +864,7 @@ func (bg backGround) drawTransformed(pos [2]float32, drawscl, bgscl, stglscl flo
 		drawX -= bg.xofs * bgscl
 	}
 
-	bg.anim.Draw(&rect, drawX, drawY, sclx, scly, xScale, xBottomScale, yScale, xShear,
+	bg.anim.Draw(&rect, drawX, drawY, sclx, scly, xScale, xBottomScale, yScale, xShear*sclx,
 		bg.rot, rcx, [2]float32{0, 0}, stackedPfx, facing, [2]float32{1, 1},
 		int32(bg.projection), bg.fLength*bgscl, false, bg.customShader.renderData(bg.enabled && !sys.stage.paused()))
 }
