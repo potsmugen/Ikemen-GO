@@ -667,6 +667,13 @@ const (
 	OC_const_stagevar_shadow_xshear
 	OC_const_stagevar_shadow_offset_x
 	OC_const_stagevar_shadow_offset_y
+	OC_const_stagevar_shadow_xscale
+	OC_const_stagevar_shadow_angle
+	OC_const_stagevar_shadow_xangle
+	OC_const_stagevar_shadow_yangle
+	OC_const_stagevar_shadow_focallength
+	OC_const_stagevar_shadow_projection
+	OC_const_stagevar_shadow_window
 	OC_const_stagevar_shadow_shader
 	OC_const_stagevar_reflection_intensity
 	OC_const_stagevar_reflection_ydelta
@@ -679,6 +686,13 @@ const (
 	OC_const_stagevar_reflection_color_r
 	OC_const_stagevar_reflection_color_g
 	OC_const_stagevar_reflection_color_b
+	OC_const_stagevar_reflection_xscale
+	OC_const_stagevar_reflection_angle
+	OC_const_stagevar_reflection_xangle
+	OC_const_stagevar_reflection_yangle
+	OC_const_stagevar_reflection_focallength
+	OC_const_stagevar_reflection_projection
+	OC_const_stagevar_reflection_window
 	OC_const_stagevar_reflection_shader
 	OC_const_gameoption
 	OC_const_motifvar
@@ -3471,6 +3485,21 @@ func (be BytecodeExp) run_const(c *Char, i *int, oc *Char) {
 		sys.bcStack.PushF(sys.stage.sdw.offset[0] * sys.stage.localscl / oc.localscl)
 	case OC_const_stagevar_shadow_offset_y:
 		sys.bcStack.PushF(sys.stage.sdw.offset[1] * sys.stage.localscl / oc.localscl)
+	case OC_const_stagevar_shadow_xscale:
+		sys.bcStack.PushF(sys.stage.sdw.xscale)
+	case OC_const_stagevar_shadow_angle:
+		sys.bcStack.PushF(sys.stage.sdw.rot.angle)
+	case OC_const_stagevar_shadow_xangle:
+		sys.bcStack.PushF(sys.stage.sdw.rot.xangle)
+	case OC_const_stagevar_shadow_yangle:
+		sys.bcStack.PushF(sys.stage.sdw.rot.yangle)
+	case OC_const_stagevar_shadow_focallength:
+		sys.bcStack.PushF(sys.stage.sdw.fLength * sys.stage.localscl / oc.localscl)
+	case OC_const_stagevar_shadow_projection:
+		sys.bcStack.PushS(sys.stage.sdw.projection.TriggerValue())
+	case OC_const_stagevar_shadow_window:
+		sys.bcStack.PushF(sys.stage.sdw.window[be[*i]] * sys.stage.localscl / oc.localscl)
+		*i++
 	case OC_const_stagevar_shadow_shader:
 		sys.bcStack.PushS(sys.stage.sdw.shader.name)
 	case OC_const_stagevar_reflection_intensity:
@@ -3495,6 +3524,21 @@ func (be BytecodeExp) run_const(c *Char, i *int, oc *Char) {
 		sys.bcStack.PushI(int32((sys.stage.reflection.color & 0xFF00) >> 8))
 	case OC_const_stagevar_reflection_color_b:
 		sys.bcStack.PushI(int32(sys.stage.reflection.color & 0xFF))
+	case OC_const_stagevar_reflection_xscale:
+		sys.bcStack.PushF(sys.stage.reflection.xscale)
+	case OC_const_stagevar_reflection_angle:
+		sys.bcStack.PushF(sys.stage.reflection.rot.angle)
+	case OC_const_stagevar_reflection_xangle:
+		sys.bcStack.PushF(sys.stage.reflection.rot.xangle)
+	case OC_const_stagevar_reflection_yangle:
+		sys.bcStack.PushF(sys.stage.reflection.rot.yangle)
+	case OC_const_stagevar_reflection_focallength:
+		sys.bcStack.PushF(sys.stage.reflection.fLength * sys.stage.localscl / oc.localscl)
+	case OC_const_stagevar_reflection_projection:
+		sys.bcStack.PushS(sys.stage.reflection.projection.TriggerValue())
+	case OC_const_stagevar_reflection_window:
+		sys.bcStack.PushF(sys.stage.reflection.window[be[*i]] * sys.stage.localscl / oc.localscl)
+		*i++
 	case OC_const_stagevar_reflection_shader:
 		sys.bcStack.PushS(sys.stage.reflection.shader.name)
 	case OC_const_gameoption:
@@ -16198,9 +16242,14 @@ func (sc modifyStageVar) Run(c *Char, _ []int32) bool {
 		case modifyStageVar_shadow_intensity:
 			s.sdw.intensity = Clamp(exp[0].evalI(c), 0, 255)
 		case modifyStageVar_shadow_color:
-			r := Clamp(exp[0].evalI(c), 0, 255)
-			g := Clamp(exp[1].evalI(c), 0, 255)
-			b := Clamp(exp[2].evalI(c), 0, 255)
+			var r, g, b int32
+			r = Clamp(exp[0].evalI(c), 0, 255)
+			if len(exp) > 1 {
+				g = Clamp(exp[1].evalI(c), 0, 255)
+			}
+			if len(exp) > 2 {
+				b = Clamp(exp[2].evalI(c), 0, 255)
+			}
 			s.sdw.color = uint32(r<<16 | g<<8 | b)
 		case modifyStageVar_shadow_xscale:
 			s.sdw.xscale = exp[0].evalF(c)

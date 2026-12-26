@@ -166,6 +166,18 @@ const (
 	Projection_Perspective2
 )
 
+func (p Projection) TriggerValue() string {
+	switch p {
+	case Projection_Orthographic:
+		return "orthographic"
+	case Projection_Perspective:
+		return "perspective"
+	case Projection_Perspective2:
+		return "perspective2"
+	}
+	return ""
+}
+
 type DebugClsnText struct {
 	x, y       float32
 	text       string

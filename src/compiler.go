@@ -4142,6 +4142,7 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 		if err := c.checkClosingParenthesis(); err != nil {
 			return bvNone(), err
 		}
+		var args []OpCode // Which side of a window to read
 		switch svname {
 		case "info.author":
 			opc = OC_const_stagevar_info_author
@@ -4280,7 +4281,7 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 		case "shadow.yscale":
 			opc = OC_const_stagevar_shadow_yscale
 		case "shadow.ydelta":
-			opc = OC_const_stagevar_shadow_yscale
+			opc = OC_const_stagevar_shadow_ydelta
 		case "shadow.fade.range.begin":
 			opc = OC_const_stagevar_shadow_fade_range_begin
 		case "shadow.fade.range.end":
@@ -4291,6 +4292,30 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 			opc = OC_const_stagevar_shadow_offset_x
 		case "shadow.offset.y":
 			opc = OC_const_stagevar_shadow_offset_y
+		case "shadow.xscale":
+			opc = OC_const_stagevar_shadow_xscale
+		case "shadow.angle":
+			opc = OC_const_stagevar_shadow_angle
+		case "shadow.xangle":
+			opc = OC_const_stagevar_shadow_xangle
+		case "shadow.yangle":
+			opc = OC_const_stagevar_shadow_yangle
+		case "shadow.focallength":
+			opc = OC_const_stagevar_shadow_focallength
+		case "shadow.projection":
+			opc = OC_const_stagevar_shadow_projection
+		case "shadow.window.x1":
+			opc = OC_const_stagevar_shadow_window
+			args = []OpCode{0}
+		case "shadow.window.y1":
+			opc = OC_const_stagevar_shadow_window
+			args = []OpCode{1}
+		case "shadow.window.x2":
+			opc = OC_const_stagevar_shadow_window
+			args = []OpCode{2}
+		case "shadow.window.y2":
+			opc = OC_const_stagevar_shadow_window
+			args = []OpCode{3}
 		case "shadow.shader":
 			opc = OC_const_stagevar_shadow_shader
 		case "reflection.intensity":
@@ -4315,6 +4340,30 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 			opc = OC_const_stagevar_reflection_color_g
 		case "reflection.color.b":
 			opc = OC_const_stagevar_reflection_color_b
+		case "reflection.xscale":
+			opc = OC_const_stagevar_reflection_xscale
+		case "reflection.angle":
+			opc = OC_const_stagevar_reflection_angle
+		case "reflection.xangle":
+			opc = OC_const_stagevar_reflection_xangle
+		case "reflection.yangle":
+			opc = OC_const_stagevar_reflection_yangle
+		case "reflection.focallength":
+			opc = OC_const_stagevar_reflection_focallength
+		case "reflection.projection":
+			opc = OC_const_stagevar_reflection_projection
+		case "reflection.window.x1":
+			opc = OC_const_stagevar_reflection_window
+			args = []OpCode{0}
+		case "reflection.window.y1":
+			opc = OC_const_stagevar_reflection_window
+			args = []OpCode{1}
+		case "reflection.window.x2":
+			opc = OC_const_stagevar_reflection_window
+			args = []OpCode{2}
+		case "reflection.window.y2":
+			opc = OC_const_stagevar_reflection_window
+			args = []OpCode{3}
 		case "reflection.shader":
 			opc = OC_const_stagevar_reflection_shader
 		default:
@@ -4322,6 +4371,7 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 		}
 		out.append(OC_const_)
 		out.append(opc)
+		out.append(args...)
 	case "teammode":
 		pushSelf := func() { out.append(OC_teammode, 255) }
 		if err := flagTrigger(pushSelf, func(not bool) (bool, error) {
