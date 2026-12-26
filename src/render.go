@@ -536,16 +536,6 @@ func shearMatrix(xshear float32) mgl.Mat4 {
 	}
 }
 
-// Applies shear matrix before rotation
-// The top edge stays in place, like in sprites that aren't rotated
-func applyShear(modelview mgl.Mat4, rxadd, top float32) mgl.Mat4 {
-	if rxadd == 0 {
-		return modelview
-	}
-	modelview = modelview.Mul4(shearMatrix(-rxadd))
-	return modelview.Mul4(mgl.Translate3D(rxadd*top, 0, 0))
-}
-
 // Applies the sprite rotation path to a truetype glyph quad
 func transformTextQuad(x1, y1, x2, y2, x3, y3, x4, y4, rxadd float32,
 	rot Rotation, projectionMode int32, fLength, rcx, rcy float32) (float32, float32, float32, float32, float32, float32, float32, float32) {
@@ -599,10 +589,15 @@ func transformTextQuad(x1, y1, x2, y2, x3, y3, x4, y4, rxadd float32,
 		fLength:        fLength * sy,
 	}
 
+	// Match the sprite path by shifting the bottom edge
+	if rp.rxadd != 0 {
+		blx += rp.rxadd * rp.ys
+		brx = blx + rp.xbs
+	}
+
 	if !rp.rot.IsZero() {
 		modelview := mgl.Translate3D(0, screenH, 0)
 		modelview = applyProjection(modelview, rp, 0, 1, 0)
-		modelview = applyShear(modelview, rp.rxadd, try-rp.rcy)
 		modelview = applyRotation(modelview, rp)
 		modelview = modelview.Mul4(mgl.Translate3D(-rp.rcx, -rp.rcy, 0))
 
@@ -611,11 +606,6 @@ func transformTextQuad(x1, y1, x2, y2, x3, y3, x4, y4, rxadd float32,
 		trx, try = transformPointPersp(modelview, trx, try)
 		tlx, tly = transformPointPersp(modelview, tlx, tly)
 	} else {
-		if rp.rxadd != 0 {
-			// Match the unrotated sprite path by shifting the bottom edge
-			blx += rp.rxadd * rp.ys
-			brx = blx + rp.xbs
-		}
 		// Sprite rendering translates quads into screen space before drawQuads
 		bly += screenH
 		bry += screenH
@@ -851,8 +841,9 @@ func renderSpriteQuad(modelview mgl.Mat4, rp RenderParams) {
 		yTop := rp.rcy + (rp.y-rp.rcy)/sy
 		yBottom := yTop - float32(rp.size[1])*rp.yas
 		modelview = applyProjection(modelview, rp, 0, 1, 0)
-		// Keep shear outside the BG scale and rotation, as in the regular rotated path
-		modelview = applyShear(modelview, rp.rxadd, rp.y-(rp.rcy+rp.rcOffset[1]))
+		// Keep shear outside the BG scale and rotation
+		modelview = modelview.Mul4(mgl.Translate3D(rp.rxadd*(rp.y-rp.rcy), 0, 0))
+		modelview = modelview.Mul4(shearMatrix(-rp.rxadd))
 		modelview = modelview.Mul4(mgl.Scale3D(sx, sy, 1))
 		modelview = applyRotation(modelview, rp)
 		modelview = modelview.Mul4(mgl.Translate3D(-rp.rcx, -rp.rcy, 0))
@@ -878,6 +869,18 @@ func renderSpriteQuad(modelview mgl.Mat4, rp RenderParams) {
 	tiled := rp.tile.xflag != 0 || rp.tile.yflag != 0
 	trapez := Abs(Abs(rp.xts)-Abs(rp.xbs)) > 0.001
 	rotated := !rp.rot.IsZero()
+
+	// Shear goes before rotation, so that sprites keep their shape when they rotate
+	// Tiled sprites handle it on their own
+	if rp.rxadd != 0 && !tiled {
+		x1 += rp.rxadd * rp.ys * float32(rp.size[1])
+		x2 = x1 + rp.xbs*float32(rp.size[0])
+	}
+
+	// Shear also moves the sprite's axis, so rotate around its new position
+	if rotated && !(tiled && trapez) {
+		rp.rcx += rp.rxadd * (rp.y - rp.rcy)
+	}
 
 	switch {
 	case tiled && trapez:
@@ -905,19 +908,11 @@ func renderSpriteQuad(modelview mgl.Mat4, rp RenderParams) {
 	case rotated:
 		// Non-tiled, rotated: single quad with full transform
 		modelview = applyProjection(modelview, rp, 0, 1, 0)
-		modelview = applyShear(modelview, rp.rxadd, rp.y-(rp.rcy+rp.rcOffset[1]))
 		modelview = applyRotation(modelview, rp)
 		modelview = modelview.Mul4(mgl.Translate3D(-(rp.rcx + rp.rcOffset[0]), -(rp.rcy + rp.rcOffset[1]), 0))
 		drawQuads(modelview, x1, y1, x2, y2, x3, y3, x4, y4, rp.tex.GetUV(), trapez)
 
 	default:
-		// Non-tiled, not rotated: shear must be baked into coordinates directly since no
-		// rotation matrix runs - matches the tiled path's handling
-		if rp.rxadd != 0 {
-			x1 += rp.rxadd * rp.ys * float32(rp.size[1])
-			x2 = x1 + rp.xbs*float32(rp.size[0])
-		}
-
 		// Trapezoid convergence adjustment, same as emitHTiles does per row
 		// No-op for rectangles (topdist == botdist), but required for parallax
 		topdist := (x3 - x4) / rp.xas
