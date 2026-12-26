@@ -7203,6 +7203,21 @@ func (c *Char) stateChange1(no int32, pn int) bool {
 		c.depthPlayer[0] *= lsRatio
 		c.depthPlayer[1] *= lsRatio
 
+		// TODO: Maybe Clsn overrides and transforms could just carry their own coordinate space info
+		for _, group := range c.clsnOverrides {
+			for i := range group {
+				for j := range group[i].rect {
+					group[i].rect[j] *= lsRatio
+				}
+			}
+		}
+		for _, group := range c.clsnTransforms {
+			for i := range group {
+				group[i].pivot[0] *= lsRatio
+				group[i].pivot[1] *= lsRatio
+			}
+		}
+
 		c.widthEdge[0] *= lsRatio
 		c.widthEdge[1] *= lsRatio
 		c.depthEdge[0] *= lsRatio
@@ -8423,6 +8438,9 @@ func (c *Char) clsnScaleLocal() [2]float32 {
 	return [2]float32{1, 1}
 }
 
+// Not needed anymore because getClsnLocal already returns every box type in the same units
+// Multiplying those boxes by localscl is enough to convert them to world space
+/*
 // The char's Clsn scale in world coordinate space
 // Clsn and size box scale used to factor zScale here, but they shouldn't
 // Game logic should stay the same regardless of Z scale. Only drawing scale should change
@@ -8435,8 +8453,9 @@ func (c *Char) clsnScaleWorld() [2]float32 {
 
 // Size boxes only need world scaling
 func (c *Char) sizeBoxScaleWorld() [2]float32 {
-	return [2]float32{c.baselocalscl, c.baselocalscl}
+	return [2]float32{c.localscl, c.localscl}
 }
+*/
 
 func (c *Char) gethitAnimtype() Reaction {
 	if c.ghv.fallflag {
@@ -10973,16 +10992,24 @@ func (c *Char) flattenClsnProxies() []*Char {
 
 // Return the size box constructed by the constants according to current state type
 func (c *Char) baseSizeBox() [4]float32 {
+	var box [4]float32
 	switch c.ss.stateType {
 	case ST_C:
-		return c.size.crouchbox
+		box = c.size.crouchbox
 	case ST_A:
-		return c.size.airbox
+		box = c.size.airbox
 	case ST_L:
-		return c.size.downbox
+		box = c.size.downbox
 	default:
-		return c.size.standbox
+		box = c.size.standbox
 	}
+
+	// The constants use the char's own localcoord, so they must be converted in custom states
+	coordRatio := c.baselocalscl / c.localscl
+	for i := range box {
+		box[i] *= coordRatio
+	}
+	return box
 }
 
 // Convert current size values (constants + modifiers) into a rectangle
@@ -11029,6 +11056,7 @@ func (c *Char) depthToBox() [2]float32 {
 }
 
 // Internal helper to just get the boxes without any char or world scaling
+// Size boxes are already converted to the state owner's localcoord
 func (c *Char) getClsnUnscaled(group int32) []ClsnFinal {
 	// Validate group
 	if group < 1 || group > 4 {
@@ -11100,12 +11128,14 @@ func (c *Char) getClsnLocal(group int32) []ClsnFinal {
 	// Size boxes are already ready at this point
 	if group == 1 || group == 2 {
 		s := c.clsnScaleLocal()
+		// These boxes use the animation owner's localcoord, so they must be converted in custom states
+		coordRatio := c.animlocalscl / c.localscl
 		for i := range boxes {
 			b := &boxes[i]
-			b.rect[0] *= s[0]
-			b.rect[1] *= s[1]
-			b.rect[2] *= s[0]
-			b.rect[3] *= s[1]
+			b.rect[0] *= s[0] * coordRatio
+			b.rect[1] *= s[1] * coordRatio
+			b.rect[2] *= s[0] * coordRatio
+			b.rect[3] *= s[1] * coordRatio
 		}
 	}
 
@@ -11152,8 +11182,7 @@ func (c *Char) getClsnLocal(group int32) []ClsnFinal {
 			b.rect[2] *= ct.scale[0]
 			b.rect[3] *= ct.scale[1]
 			b.angle = ct.angle
-			b.pivot[0] = ct.pivot[0] * c.localscl
-			b.pivot[1] = ct.pivot[1] * c.localscl
+			b.pivot = ct.pivot
 		}
 
 		switch {
@@ -11183,19 +11212,12 @@ func (c *Char) getClsnWorld(group int32) []ClsnFinal {
 	}
 
 	// Apply the remaining conversion from char space into world space
-	var conv [2]float32
-	if group == 3 {
-		conv = c.sizeBoxScaleWorld()
-	} else {
-		conv = [2]float32{c.animlocalscl, c.animlocalscl}
-	}
-
 	for i := range boxes {
-		b := &boxes[i]
-		b.rect[0] *= conv[0]
-		b.rect[1] *= conv[1]
-		b.rect[2] *= conv[0]
-		b.rect[3] *= conv[1]
+		for j := range boxes[i].rect {
+			boxes[i].rect[j] *= c.localscl
+		}
+		boxes[i].pivot[0] *= c.localscl
+		boxes[i].pivot[1] *= c.localscl
 	}
 	return boxes
 }
@@ -11820,8 +11842,8 @@ func (c *Char) hitspark(getter *Char, proj *Projectile,
 	animNo int32, ffx string, sparkangle float32, sparkscale [2]float32) {
 
 	// Compute target edges
-	getterBase := getter.baseSizeBox()           // Ignore width/height modifiers. Maybe we shouldn't?
-	getterScale := getter.sizeBoxScaleWorld()[0] // Used to convert the box to world coordinate space
+	getterBase := getter.baseSizeBox() // Ignore width/height modifiers. Maybe we shouldn't?
+	getterScale := getter.localscl     // Used to convert the box to world coordinate space
 	getterFront := getterBase[2] * getterScale
 	getterBack := -getterBase[0] * getterScale
 
