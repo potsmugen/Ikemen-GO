@@ -1488,10 +1488,10 @@ func (sd *SpriteData) groundTransform(cast *stageShadow, height, xscale, yscale,
 
 	// The sprite above the ground, with Y pointing up
 	sprite := mgl.Translate3D(xoff, height*scl-yoff, 0).
-		Mul4(shearMatrix(spriteShear)).
 		Mul4(mgl.Translate3D(pivotX, pivotY, 0)).
 		Mul4(rotationMatrix(spriteRot)).
-		Mul4(mgl.Translate3D(-pivotX, -pivotY, 0))
+		Mul4(mgl.Translate3D(-pivotX, -pivotY, 0)).
+		Mul4(shearMatrix(spriteShear))
 
 	// A positive yscale means upside down
 	// Its size applies before rotation, so that it also shortens shadows lying on the floor
