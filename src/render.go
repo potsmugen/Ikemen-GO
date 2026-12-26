@@ -284,6 +284,12 @@ type Tiling struct {
 
 var notiling = Tiling{}
 
+// Transform of a shadow or reflection. Replaces the sprite's shear and rotation
+type GroundTransform struct {
+	matrix mgl.Mat4
+	camera [2]float32 // Offset for the perspective2 camera
+}
+
 // RenderParams holds the common data for all sprite rendering functions
 type RenderParams struct {
 	tex            Texture // Sprite
@@ -292,7 +298,7 @@ type RenderParams struct {
 	x, y           float32 // Position
 	tile           Tiling
 	xts, xbs       float32 // Top and bottom X scale (as in parallax)
-	ys, vs         float32 // Y scale
+	ys             float32 // Y scale
 	rxadd          float32
 	xas, yas       float32
 	rot            Rotation
@@ -309,6 +315,7 @@ type RenderParams struct {
 	fLength        float32    // Focal length
 	xOffset        float32
 	yOffset        float32
+	ground         *GroundTransform
 	shader         string
 	customShader   CustomShaderRenderData
 }
@@ -427,7 +434,7 @@ func (cs CustomShaderRenderData) setUniforms() {
 
 func (rp *RenderParams) IsValid() bool {
 	return rp.tex != nil && rp.tex.IsValid() && rp.size[0] != 0 && rp.size[1] != 0 &&
-		IsFinite(rp.x+rp.y+rp.xts+rp.xbs+rp.ys+rp.vs+rp.rxadd+rp.rot.angle+rp.rcx+rp.rcy)
+		IsFinite(rp.x+rp.y+rp.xts+rp.xbs+rp.ys+rp.rxadd+rp.rot.angle+rp.rcx+rp.rcy)
 }
 
 func drawQuads(modelview mgl.Mat4, x1, y1, x2, y2, x3, y3, x4, y4 float32, uvst [4]float32, isTrapez bool) {
@@ -454,24 +461,27 @@ func drawQuads(modelview mgl.Mat4, x1, y1, x2, y2, x3, y3, x4, y4 float32, uvst 
 	gfx.RenderQuad()
 }
 
+func rotationMatrix(rot Rotation) mgl.Mat4 {
+	return mgl.Rotate3DX(-rot.xangle * math.Pi / 180.0).
+		Mul3(mgl.Rotate3DY(rot.yangle * math.Pi / 180.0)).
+		Mul3(mgl.Rotate3DZ(rot.angle * math.Pi / 180.0)).
+		Mat4()
+}
+
 func applyRotation(modelview mgl.Mat4, rp RenderParams) mgl.Mat4 {
 	aspectGame := sys.getCurrentAspect()
 	aspectWindow := float32(sys.scrrect[2]) / float32(sys.scrrect[3])
 
-	rotMatrix := mgl.Rotate3DX(-rp.rot.xangle * math.Pi / 180.0).
-		Mul3(mgl.Rotate3DY(rp.rot.yangle * math.Pi / 180.0)).
-		Mul3(mgl.Rotate3DZ(rp.rot.angle * math.Pi / 180.0)).
-		Mat4()
+	rotMatrix := rotationMatrix(rp.rot)
 
 	if Abs(aspectGame-aspectWindow) > 0.01 {
 		// Focal length is in height pixels, so depth must be too: rotate in unstretched height-pixel space
 		scaleX := aspectWindow / aspectGame
-		modelview = modelview.Mul4(mgl.Scale3D(scaleX, rp.vs, 1)) // pre-scale
-		modelview = modelview.Mul4(rotMatrix)                     // rotate
-		modelview = modelview.Mul4(mgl.Scale3D(1/scaleX, 1, 1))   // restore
+		modelview = modelview.Mul4(mgl.Scale3D(scaleX, 1, 1))   // pre-scale
+		modelview = modelview.Mul4(rotMatrix)                   // rotate
+		modelview = modelview.Mul4(mgl.Scale3D(1/scaleX, 1, 1)) // restore
 	} else {
 		// Same aspect: simple rotation
-		modelview = modelview.Mul4(mgl.Scale3D(1, rp.vs, 1))
 		modelview = modelview.Mul4(rotMatrix)
 	}
 
@@ -516,19 +526,23 @@ func applyProjection(modelview mgl.Mat4, rp RenderParams, n int, botdist, dy flo
 	return modelview
 }
 
+// Moves X by a fraction of Y
+func shearMatrix(xshear float32) mgl.Mat4 {
+	return mgl.Mat4{
+		1, 0, 0, 0,
+		xshear, 1, 0, 0,
+		0, 0, 1, 0,
+		0, 0, 0, 1,
+	}
+}
+
 // Applies shear matrix before rotation
 // The top edge stays in place, like in sprites that aren't rotated
 func applyShear(modelview mgl.Mat4, rxadd, top float32) mgl.Mat4 {
 	if rxadd == 0 {
 		return modelview
 	}
-	shearMatrix := mgl.Mat4{
-		1, 0, 0, 0,
-		-rxadd, 1, 0, 0,
-		0, 0, 1, 0,
-		0, 0, 0, 1,
-	}
-	modelview = modelview.Mul4(shearMatrix)
+	modelview = modelview.Mul4(shearMatrix(-rxadd))
 	return modelview.Mul4(mgl.Translate3D(rxadd*top, 0, 0))
 }
 
@@ -575,7 +589,6 @@ func transformTextQuad(x1, y1, x2, y2, x3, y3, x4, y4, rxadd float32,
 		xts:            trx - tlx,
 		xbs:            brx - blx,
 		ys:             try - bry,
-		vs:             1,
 		rxadd:          rxadd,
 		xas:            1,
 		yas:            1,
@@ -753,10 +766,10 @@ func emitTiles(batch *[]float32, modelview mgl.Mat4, rp RenderParams, x1, y1, x2
 		xy := tileScratch[:0]
 
 		for {
-			x1d, y1d = x4d, y4d+rp.ys*rp.vs*((float32(rp.tile.yspacing)+float32(rp.size[1]))/rp.yas-float32(rp.size[1]))
+			x1d, y1d = x4d, y4d+rp.ys*((float32(rp.tile.yspacing)+float32(rp.size[1]))/rp.yas-float32(rp.size[1]))
 			x2d, y2d = x3d, y1d
 			x3d = x4d - rp.rxadd*rp.ys*float32(rp.size[1]) + (rp.xts/rp.xbs)*(x3d-x4d)
-			y3d = y2d + rp.ys*rp.vs*float32(rp.size[1])
+			y3d = y2d + rp.ys*float32(rp.size[1])
 			x4d = x4d - rp.rxadd*rp.ys*float32(rp.size[1])
 			if Abs(y3d-y4d) < 0.01 {
 				break
@@ -811,10 +824,10 @@ func emitTiles(batch *[]float32, modelview mgl.Mat4, rp RenderParams, x1, y1, x2
 			if n == 0 {
 				break
 			}
-			x4, y4 = x1, y1-rp.ys*rp.vs*((float32(rp.tile.yspacing)+float32(rp.size[1]))/rp.yas-float32(rp.size[1]))
+			x4, y4 = x1, y1-rp.ys*((float32(rp.tile.yspacing)+float32(rp.size[1]))/rp.yas-float32(rp.size[1]))
 			x3, y3 = x2, y4
 			x2 = x1 + rp.rxadd*rp.ys*float32(rp.size[1]) + (rp.xbs/rp.xts)*(x2-x1)
-			y2 = y3 - rp.ys*rp.vs*float32(rp.size[1])
+			y2 = y3 - rp.ys*float32(rp.size[1])
 			x1 = x1 + rp.rxadd*rp.ys*float32(rp.size[1])
 			if Abs(y1-y2) < 0.01 {
 				break
@@ -847,10 +860,20 @@ func renderSpriteQuad(modelview mgl.Mat4, rp RenderParams) {
 		return
 	}
 
-	x1, y1 := rp.x, rp.rcy+((rp.y-rp.ys*float32(rp.size[1]))-rp.rcy)*rp.vs
+	x1, y1 := rp.x, rp.y-rp.ys*float32(rp.size[1])
 	x2, y2 := x1+rp.xbs*float32(rp.size[0]), y1
-	x3, y3 := rp.x+rp.xts*float32(rp.size[0]), rp.rcy+(rp.y-rp.rcy)*rp.vs
+	x3, y3 := rp.x+rp.xts*float32(rp.size[0]), rp.y
 	x4, y4 := rp.x, y3
+
+	// Shadows and reflections
+	if rp.ground != nil {
+		rp.xOffset, rp.yOffset = -rp.ground.camera[0], rp.ground.camera[1]
+		modelview = applyProjection(modelview, rp, 0, 1, 0)
+		modelview = modelview.Mul4(rp.ground.matrix)
+		modelview = modelview.Mul4(mgl.Translate3D(-rp.rcx, -rp.rcy, 0))
+		drawQuads(modelview, x1, y1, x2, y2, x3, y3, x4, y4, rp.tex.GetUV(), false)
+		return
+	}
 
 	tiled := rp.tile.xflag != 0 || rp.tile.yflag != 0
 	trapez := Abs(Abs(rp.xts)-Abs(rp.xbs)) > 0.001
@@ -881,16 +904,6 @@ func renderSpriteQuad(modelview mgl.Mat4, rp RenderParams) {
 
 	case rotated:
 		// Non-tiled, rotated: single quad with full transform
-		// TODO: This block makes shadows ignore their own yscale when in perspective
-		// However, when we disable it, regular shadows are scaled incorrectly even with the smallest roation
-		// So for now let's split the difference and keep the code only outside projection
-		if rp.vs != 1 && rp.projectionMode == 0 {
-			y1 = rp.rcy + ((rp.y - rp.ys*float32(rp.size[1])) - rp.rcy)
-			y2 = y1
-			y3 = rp.y
-			y4 = y3
-		}
-
 		modelview = applyProjection(modelview, rp, 0, 1, 0)
 		modelview = applyShear(modelview, rp.rxadd, rp.y-(rp.rcy+rp.rcOffset[1]))
 		modelview = applyRotation(modelview, rp)
@@ -924,12 +937,6 @@ func renderSpriteQuad(modelview mgl.Mat4, rp RenderParams) {
 }
 
 func initRenderSpriteQuad(rp *RenderParams) {
-	if rp.vs < 0 {
-		rp.vs *= -1
-		rp.ys *= -1
-		rp.rot.angle *= -1
-		rp.rot.xangle *= -1
-	}
 	if rp.tile.xflag == 0 {
 		rp.tile.xspacing = 0
 	} else if rp.tile.xspacing > 0 {
