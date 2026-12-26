@@ -1523,7 +1523,7 @@ func (l *Layout) DrawFaceAnim(x, y float32, ln int16, a *Animation, fx *PalFX, s
 	xs := l.scale[0] * float32(l.facing) * scale
 	ys := l.scale[1] * float32(l.vfacing) * scale
 	a.Draw(&window, x, y, 1, 1, xs, xs, ys, -l.xshear, l.rot, 0, [2]float32{},
-		fx, 1, [2]float32{1, 1}, int32(l.projection), l.fLength*sys.fightScreen.scale, false, CustomShaderRenderData{})
+		fx, 1, [2]float32{1, 1}, int32(l.projection), l.fLength*sys.fightScreen.scale, nil, CustomShaderRenderData{})
 }
 
 func (l *Layout) DrawAnim(r *[4]int32, x, y, scl, xscl, yscl float32, ln int16, a *Animation, palfx *PalFX) {
@@ -1557,7 +1557,7 @@ func (l *Layout) DrawAnim(r *[4]int32, x, y, scl, xscl, yscl float32, ln int16, 
 			scl, scl, (l.scale[0]*xscl)*float32(l.facing), (l.scale[0]*xscl)*float32(l.facing),
 			(l.scale[1]*yscl)*float32(l.vfacing), xshear*scl, l.rot,
 			float32(sys.gameWidth-320)/2, [2]float32{0, 0},
-			palfx, 1, [2]float32{1, 1}, int32(l.projection), l.fLength, false, CustomShaderRenderData{})
+			palfx, 1, [2]float32{1, 1}, int32(l.projection), l.fLength, nil, CustomShaderRenderData{})
 	}
 }
 

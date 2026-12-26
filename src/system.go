@@ -2430,6 +2430,9 @@ func (s *System) drawposYfromZ(y, localscl, zpos, zscale float32) float32 {
 // Convert Z logic position to Y drawing offset
 // This is separate from the above because shadows only need this part
 func (s *System) posZtoYoffset(zpos, localscl float32) float32 {
+	if !s.zEnabled() {
+		return 0
+	}
 	return zpos * localscl * s.stage.stageCamera.depthtoscreen
 }
 

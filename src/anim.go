@@ -6,6 +6,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	mgl "github.com/go-gl/mathgl/mgl32"
 )
 
 // AnimFrame holds frame data, used in animation tables.
@@ -1054,50 +1056,60 @@ func (a *Animation) drawSub1(angle, facing float32) (h, v, agl float32) {
 	return
 }
 
+// AIR offsets of the current frame, at the sprite's draw scale
+func (a *Animation) airOffset(xs, ys float32, fix [2]float32) (xoff, yoff float32) {
+	if a.isVideo {
+		return 0, 0
+	}
+	frame := &a.frames[a.drawidx]
+	xoff = float32(frame.Xoffset) + a.interpolate_offset_x
+	yoff = float32(frame.Yoffset) + a.interpolate_offset_y
+
+	// Phantom pixel adjustment: when frames are explicitly flipped via
+	// H or V in the AIR data, substract an extra pixel of offset.
+	if a.phantomPixel {
+		if frame.Hscale < 0 {
+			xoff--
+		}
+		if frame.Vscale < 0 {
+			yoff--
+		}
+	}
+	xoff *= xs * fix[0] * a.start_scale[0] / a.scale_x
+	yoff *= ys * fix[1] * a.start_scale[1] / a.scale_y
+	return
+}
+
 func (a *Animation) Draw(window *[4]int32, x, y, xcs, ycs, xs, xbs, ys,
 	rxadd float32, rot Rotation, rcx float32, rotPivot [2]float32, pfx *PalFX, facing float32,
 	airOffsetFix [2]float32, projectionMode int32, fLength float32,
-	isReflection bool, shader CustomShaderRenderData) {
+	ground *GroundTransform, shader CustomShaderRenderData) {
 
 	// Skip blank animations
 	if a == nil || a.isBlank() {
 		return
 	}
 
-	// Determine animation angle. Invert for reflection
+	// Determine animation angle
 	h, v, angle := a.drawSub1(rot.angle, facing)
-	if isReflection && sys.stage.reflection.yscale > 0 {
-		angle = -angle
-	}
 	rot.angle = angle
 	xs *= xcs * h
 	ys *= ycs * v
 
 	// Compute X and Y AIR animation offsets
-	var xoff, yoff float32
-	if !a.isVideo {
-		xoffBase := float32(a.frames[a.drawidx].Xoffset) + a.interpolate_offset_x
-		yoffBase := float32(a.frames[a.drawidx].Yoffset) + a.interpolate_offset_y
+	xoff, yoff := a.airOffset(xs, ys, airOffsetFix)
 
-		// Phantom pixel adjustment: when frames are explicitly flipped via
-		// H or V in the AIR data, substract an extra pixel of offset.
-		if a.phantomPixel {
-			if a.frames[a.drawidx].Hscale < 0 {
-				xoffBase--
-			}
-			if a.frames[a.drawidx].Vscale < 0 {
-				yoffBase--
-			}
-		}
-		xoff = xs * airOffsetFix[0] * xoffBase * a.start_scale[0] * (1 / a.scale_x)
-		yoff = ys * airOffsetFix[1] * yoffBase * a.start_scale[1] * (1 / a.scale_y)
+	// The ground transform already includes these
+	if ground != nil {
+		rot = Rotation{}
+		xoff, yoff = 0, 0
 	}
 
 	x = xcs*x + xoff
 	y = ycs*y + yoff
 
 	var rcy float32
-	if rot.IsZero() {
+	if rot.IsZero() && ground == nil {
 		if xs < 0 {
 			x *= -1
 			// This was deliberately replicating a Mugen bug, but we don't need that
@@ -1176,7 +1188,6 @@ func (a *Animation) Draw(window *[4]int32, x, y, xcs, ycs, xs, xbs, ys,
 		xts:            xs * sys.widthScale,
 		xbs:            xcs * xbs * h * sys.widthScale,
 		ys:             ys * sys.heightScale,
-		vs:             1,
 		rxadd:          rxadd * sys.widthScale / sys.heightScale,
 		xas:            h,
 		yas:            v,
@@ -1194,33 +1205,22 @@ func (a *Animation) Draw(window *[4]int32, x, y, xcs, ycs, xs, xbs, ys,
 		fLength:        fLength * sys.heightScale,
 		xOffset:        xoff * sys.widthScale,
 		yOffset:        yoff * sys.heightScale,
+		ground:         ground,
 		customShader:   shader,
 	}
 
 	RenderSprite(rp)
 }
 
-func (a *Animation) ShadowDraw(window *[4]int32, x, y, xscl, yscl, vscl, rxadd float32, rot Rotation, camScl float32, rotPivot [2]float32,
-	pfx *PalFX, color uint32, intensity int32, facing float32, airOffsetFix [2]float32, projectionMode int32, fLength float32, shader CustomShaderRenderData) {
+func (a *Animation) ShadowDraw(window *[4]int32, x, y, xscl, yscl float32, ground *GroundTransform,
+	pfx *PalFX, color uint32, intensity int32, projectionMode int32, fLength float32, shader CustomShaderRenderData) {
 
 	// Skip blank shadows
 	if a == nil || a.isBlank() {
 		return
 	}
 
-	// Determine animation angle. Invert for shadows
-	h, v, angle := a.drawSub1(rot.angle, facing)
-	rot.angle = -angle
-
-	// Compute X and Y AIR animation offsets
-	xoff := xscl * airOffsetFix[0] * h * (float32(a.frames[a.drawidx].Xoffset) + a.interpolate_offset_x) * a.start_scale[0] * (1 / a.scale_x)
-	yoff := yscl * airOffsetFix[1] * vscl * v * (float32(a.frames[a.drawidx].Yoffset) + a.interpolate_offset_y) * a.start_scale[1] * (1 / a.scale_y)
-
-	x += xoff
-	y += yoff
-
-	// x and y are pre-scaled, so the pivot needs the camera zoom applied here
-	rcOffset := [2]float32{rotPivot[0] * camScl * sys.widthScale, rotPivot[1] * camScl * sys.heightScale}
+	h, v, _ := a.drawSub1(0, 1)
 
 	rp := RenderParams{
 		tex:            a.spr.Tex,
@@ -1232,11 +1232,8 @@ func (a *Animation) ShadowDraw(window *[4]int32, x, y, xscl, yscl, vscl, rxadd f
 		xts:            xscl * h * sys.widthScale,
 		xbs:            xscl * h * sys.widthScale,
 		ys:             yscl * v * sys.heightScale,
-		vs:             vscl,
-		rxadd:          rxadd * sys.widthScale / sys.heightScale,
 		xas:            h,
 		yas:            v,
-		rot:            rot,
 		tint:           color | 0xff000000,
 		blendMode:      TT_sub,
 		blendAlpha:     [2]int32{0, 0},
@@ -1245,11 +1242,9 @@ func (a *Animation) ShadowDraw(window *[4]int32, x, y, xscl, yscl, vscl, rxadd f
 		window:         window,
 		rcx:            (x + float32(sys.gameWidth)/2) * sys.widthScale,
 		rcy:            y * sys.heightScale,
-		rcOffset:       rcOffset,
 		projectionMode: projectionMode,
 		fLength:        fLength * sys.heightScale,
-		xOffset:        xoff * sys.widthScale,
-		yOffset:        yoff * sys.heightScale,
+		ground:         ground,
 		customShader:   shader,
 	}
 
@@ -1461,6 +1456,66 @@ func (sd *SpriteData) isBlank() bool {
 	return sd.scl[0] == 0 || sd.scl[1] == 0 || sd.anim == nil || sd.anim.isBlank()
 }
 
+// Puts the sprite's own transforms and height through those of its shadow or reflection
+// This way jumping moves the shadow in the same direction and proportion that it's drawn in
+func (sd *SpriteData) groundTransform(cast *stageShadow, height, xscale, yscale, xshear float32,
+	rot Rotation, keeptransform bool, scl float32) *GroundTransform {
+
+	spriteRot, spriteShear, pivot := sd.rot, sd.xshear, sd.rotPivot
+
+	if keeptransform {
+		// Default to the stage's values
+		if xshear == 0 {
+			xshear = cast.xshear
+		}
+		if rot.angle == 0 {
+			rot.angle = cast.rot.angle
+		}
+		if rot.xangle == 0 {
+			rot.xangle = cast.rot.xangle
+		}
+		if rot.yangle == 0 {
+			rot.yangle = cast.rot.yangle
+		}
+	} else {
+		spriteRot, spriteShear, pivot = Rotation{}, 0, [2]float32{}
+	}
+
+	h, v, angle := sd.anim.drawSub1(spriteRot.angle, sd.facing)
+	spriteRot.angle = angle
+	xoff, yoff := sd.anim.airOffset(sd.scl[0]*scl*h, sd.scl[1]*scl*v, sd.airOffsetFix)
+	pivotX, pivotY := pivot[0]*scl, -pivot[1]*scl
+
+	// The sprite above the ground, with Y pointing up
+	sprite := mgl.Translate3D(xoff, height*scl-yoff, 0).
+		Mul4(shearMatrix(spriteShear)).
+		Mul4(mgl.Translate3D(pivotX, pivotY, 0)).
+		Mul4(rotationMatrix(spriteRot)).
+		Mul4(mgl.Translate3D(-pivotX, -pivotY, 0))
+
+	// A positive yscale means upside down
+	// Its size applies before rotation, so that it also shortens shadows lying on the floor
+	rot.xangle *= -1
+	ground := mgl.Scale3D(1, -Sign(yscale), 1).
+		Mul4(rotationMatrix(rot)).
+		Mul4(mgl.Scale3D(1, Abs(yscale), 1)).
+		Mul4(shearMatrix(-xshear)).
+		Mul4(mgl.Scale3D(xscale, 1, 1))
+
+	// Convert to pixels. Depth uses height pixels, like focal length
+	ws, hs := sys.widthScale, sys.heightScale
+	gt := &GroundTransform{
+		matrix: mgl.Scale3D(ws, hs, hs).Mul4(ground).Mul4(sprite).Mul4(mgl.Scale3D(1/ws, 1/hs, 1/hs)),
+	}
+
+	// The perspective2 camera follows the sprite when it jumps
+	// If jumping also changes the depth, the camera stays on the ground so that the distance is drawn in perspective
+	if jump := ground.Mul4x1(mgl.Vec4{0, height * scl, 0, 1}); jump.Z() == 0 {
+		gt.camera = [2]float32{jump.X() * ws, jump.Y() * hs}
+	}
+	return gt
+}
+
 type DrawList []*SpriteData
 
 func (dl *DrawList) add(sd *SpriteData) {
@@ -1616,7 +1671,7 @@ func (dl DrawList) draw(layerno int32, under bool, cameraX, cameraY, cameraScl f
 
 		s.anim.Draw(drawwindow, pos[0]-xsoffset, pos[1], cs, cs, s.scl[0], s.scl[0],
 			s.scl[1], xshear, s.rot, float32(sys.gameWidth)/2, s.rotPivot, s.pfx, s.facing,
-			s.airOffsetFix, s.projection, s.fLength, false, s.customShader)
+			s.airOffsetFix, s.projection, s.fLength, nil, s.customShader)
 
 		// Restore original animation transparency just in case
 		s.anim.transType = oldTransType
@@ -1745,12 +1800,6 @@ func (sl ShadowList) draw(x, y, camScl float32) {
 			}
 		}
 
-		// Apply delta only after original position has been used to calculate fading
-		sdwPosY := s.pos[1] // Avoid mutation
-		if sys.stage.sdw.ydelta != 1 {
-			sdwPosY = s.groundLevel + (sdwPosY-s.groundLevel)*sys.stage.sdw.ydelta
-		}
-
 		if color < 0 {
 			color = int32(sys.stage.sdw.color)
 			if alpha < 255 {
@@ -1770,74 +1819,19 @@ func (sl ShadowList) draw(x, y, camScl float32) {
 			yscale = sys.stage.sdw.yscale
 		}
 
-		// Stack original sprite xshear with stage or custom xshear
-		var xshear float32
-		if !s.shadowKeeptransform { // Do not stack original sprite xshear in this case
-			xshear = s.shadowXshear
-		} else if s.shadowXshear != 0 {
-			xshear = -s.xshear + s.shadowXshear
-		} else {
-			xshear = -s.xshear + sys.stage.sdw.xshear
-		}
-
-		// Invert xshear if sprite is flipped vertically
-		if yscale > 0 {
-			xshear = -xshear
-		}
-
 		offsetX := s.shadowOffset[0] + sys.stage.sdw.offset[0]*sys.stage.localscl
 		offsetY := s.shadowOffset[1] + sys.stage.sdw.offset[1]*sys.stage.localscl
 
-		// Rotation offset. Only shadow scale sign
-		xrotoff := xshear * Sign(yscale) * (float32(s.anim.spr.Offset[1]) * s.scl[1])
-
-		// Add custom or stage shadow rotation to original sprite rotation
-		addRot := func(baseAngle float32, customAngle float32, stageAngle float32) float32 {
-			if !s.shadowKeeptransform {
-				return customAngle // Raw modifyShadow angle
-			}
-			if customAngle != 0 {
-				return baseAngle + customAngle
-			}
-			return baseAngle + stageAngle
-		}
-
-		rot := Rotation{
-			angle:  addRot(s.rot.angle, s.shadowRot.angle, sys.stage.sdw.rot.angle),
-			xangle: addRot(s.rot.xangle, s.shadowRot.xangle, sys.stage.sdw.rot.xangle),
-			yangle: addRot(s.rot.yangle, s.shadowRot.yangle, sys.stage.sdw.rot.yangle),
-		}
-
-		// If sprite is flipped horizontally, invert the added rotation part
-		// TODO: This is possibly not ideal. Maybe the original sprite's facing should be used instead of checking angle sign
-		if s.shadowKeeptransform {
-			if s.rot.angle < 0 {
-				rot.angle = s.rot.angle - (rot.angle - s.rot.angle)
-			}
-			if s.rot.yangle < 0 {
-				rot.yangle = s.rot.yangle - (rot.yangle - s.rot.yangle)
-			}
-		}
-
-		offsetX += xrotoff
-
-		// With a shearing effect, the Y position should also affect the X position when not grounded
-		if xshear != 0 {
-			offsetX += (-s.pos[1] + s.groundLevel) * xshear * Sign(yscale)
-		}
-
-		// Scale rotation pivot by the reflection's base scale
-		// Y is multiplied by -1 because a y-scale of 1 means inverted
-		// TODO: It's slightly off. Might need a correction similar to "xrotoff"
-		// Pivot X follows xscale while the sprite's X position doesn't, so they disagree when xscale != 1
-		sdwRotPivot := [2]float32{s.rotPivot[0] * xscale, s.rotPivot[1] * yscale * -1}
+		height := (s.groundLevel - s.pos[1]) * sys.stage.sdw.ydelta
+		ground := s.groundTransform(&sys.stage.sdw, height, xscale, yscale, s.shadowXshear,
+			s.shadowRot, s.shadowKeeptransform, scl)
 
 		var projection int32
 		if s.shadowProjection != -1 {
 			projection = int32(s.shadowProjection)
 		} else if sys.stage.sdw.projection != 0 {
 			projection = int32(sys.stage.sdw.projection)
-		} else {
+		} else if s.shadowKeeptransform {
 			projection = int32(s.projection)
 		}
 
@@ -1847,8 +1841,12 @@ func (sl ShadowList) draw(x, y, camScl float32) {
 			fLength = s.shadowfLength
 		} else if sys.stage.sdw.fLength != 0 {
 			fLength = sys.stage.sdw.fLength * sys.stage.localscl
-		} else {
+		} else if s.shadowKeeptransform {
 			fLength = s.fLength
+		} else {
+			// Same default as chars
+			// Uses the stage's width because gameWidth changes while a menu is open
+			fLength = 512 * sys.stage.localscl * float32(sys.stage.stageCamera.localcoord[0]) / 320
 		}
 
 		var shader CustomShaderRenderData
@@ -1895,10 +1893,9 @@ func (sl ShadowList) draw(x, y, camScl float32) {
 
 		s.anim.ShadowDraw(drawwindow,
 			(camOffset[0]-shake[0])-((x-s.pos[0]-offsetX)*scl),
-			groundLevel+(camOffset[1]-shake[1])-y-(sdwPosY*yscale-offsetY)*scl,
-			scl*s.scl[0]*xscale, scl*-s.scl[1],
-			yscale, xshear, rot, scl, sdwRotPivot,
-			s.pfx, uint32(color), intensity, s.facing, s.airOffsetFix, projection, fLength, shader)
+			groundLevel+(camOffset[1]-shake[1])-y-(s.groundLevel*yscale-offsetY)*scl,
+			scl*s.scl[0], scl*s.scl[1], ground,
+			s.pfx, uint32(color), intensity, projection, fLength, shader)
 	}
 }
 
@@ -2041,12 +2038,6 @@ func (rl ReflectionList) draw(x, y, camScl float32) {
 			}
 		}
 
-		// Apply delta only after original position has been used to calculate fading
-		refPosY := s.pos[1] // Avoid mutation
-		if sys.stage.reflection.ydelta != 1 {
-			refPosY = s.groundLevel + (refPosY-s.groundLevel)*sys.stage.reflection.ydelta
-		}
-
 		xscale := s.reflectXscale
 		if xscale == 0 {
 			xscale = sys.stage.reflection.xscale
@@ -2057,71 +2048,19 @@ func (rl ReflectionList) draw(x, y, camScl float32) {
 			yscale = sys.stage.reflection.yscale
 		}
 
-		// Stack original sprite xshear with stage or custom xshear
-		var xshear float32
-		if !s.reflectKeeptransform {
-			xshear = s.reflectXshear
-		} else if s.reflectXshear != 0 {
-			xshear = -s.xshear + s.reflectXshear
-		} else {
-			xshear = -s.xshear + sys.stage.reflection.xshear
-		}
-
-		// Invert xshear if sprite is flipped vertically
-		if yscale > 0 {
-			xshear = -xshear
-		}
-
 		offsetX := s.reflectOffset[0] + sys.stage.reflection.offset[0]*sys.stage.localscl
 		offsetY := s.reflectOffset[1] + sys.stage.reflection.offset[1]*sys.stage.localscl
 
-		// Rotation offset
-		xrotoff := xshear * yscale * (float32(s.anim.spr.Offset[1]) * s.scl[1])
-
-		// Add custom or stage reflection rotation to original sprite rotation
-		addRot := func(baseAngle float32, customAngle float32, stageAngle float32) float32 {
-			if !s.reflectKeeptransform {
-				return customAngle
-			}
-			if customAngle != 0 {
-				return baseAngle + customAngle
-			}
-			return baseAngle + stageAngle
-		}
-
-		rot := Rotation{
-			angle:  addRot(s.rot.angle, s.reflectRot.angle, sys.stage.reflection.rot.angle),
-			xangle: addRot(s.rot.xangle, s.reflectRot.xangle, sys.stage.reflection.rot.xangle),
-			yangle: addRot(s.rot.yangle, s.reflectRot.yangle, sys.stage.reflection.rot.yangle),
-		}
-
-		// If sprite is flipped horizontally, invert the added rotation part
-		if s.reflectKeeptransform {
-			if s.rot.angle < 0 {
-				rot.angle = s.rot.angle - (rot.angle - s.rot.angle)
-			}
-			if s.rot.yangle < 0 {
-				rot.yangle = s.rot.yangle - (rot.yangle - s.rot.yangle)
-			}
-		}
-
-		offsetX += xrotoff
-
-		// With a shearing effect, the Y position should also affect the X position when not grounded
-		if xshear != 0 {
-			offsetX += (-s.pos[1] + s.groundLevel) * xshear * Sign(yscale)
-		}
-
-		// Scale rotation pivot by the reflection's base scale
-		// TODO: Pivot X follows xscale while the sprite's X position doesn't, so they disagree when xscale != 1
-		refRotPivot := [2]float32{s.rotPivot[0] * xscale, s.rotPivot[1] * yscale * -1}
+		height := (s.groundLevel - s.pos[1]) * sys.stage.reflection.ydelta
+		ground := s.groundTransform(&sys.stage.reflection, height, xscale, yscale, s.reflectXshear,
+			s.reflectRot, s.reflectKeeptransform, scl)
 
 		var projection int32
 		if s.reflectProjection != -1 {
 			projection = int32(s.reflectProjection)
 		} else if sys.stage.reflection.projection != 0 {
 			projection = int32(sys.stage.reflection.projection)
-		} else {
+		} else if s.reflectKeeptransform {
 			projection = int32(s.projection)
 		}
 
@@ -2131,8 +2070,12 @@ func (rl ReflectionList) draw(x, y, camScl float32) {
 			fLength = s.reflectfLength
 		} else if sys.stage.reflection.fLength != 0 {
 			fLength = sys.stage.reflection.fLength * sys.stage.localscl
-		} else {
+		} else if s.reflectKeeptransform {
 			fLength = s.fLength
+		} else {
+			// Same default as chars
+			// Uses the stage's width because gameWidth changes while a menu is open
+			fLength = 512 * sys.stage.localscl * float32(sys.stage.stageCamera.localcoord[0]) / 320
 		}
 
 		var shader CustomShaderRenderData
@@ -2185,11 +2128,11 @@ func (rl ReflectionList) draw(x, y, camScl float32) {
 
 		s.anim.Draw(drawwindow,
 			(camOffset[0]-shake[0])/scl-(x-s.pos[0]-offsetX),
-			(groundLevel+camOffset[1]-shake[1])/scl-y/scl-(refPosY*yscale-offsetY),
+			(groundLevel+camOffset[1]-shake[1])/scl-y/scl-(s.groundLevel*yscale-offsetY),
 			scl, scl,
-			s.scl[0]*xscale, s.scl[0]*xscale,
-			-s.scl[1]*yscale, xshear, rot, float32(sys.gameWidth)/2, refRotPivot,
-			pfxCopy, s.facing, s.airOffsetFix, projection, fLength, true, shader)
+			s.scl[0], s.scl[0],
+			s.scl[1], 0, Rotation{}, float32(sys.gameWidth)/2, [2]float32{0, 0},
+			pfxCopy, s.facing, s.airOffsetFix, projection, fLength, ground, shader)
 
 		// Restore original animation transparency just in case
 		s.anim.transType = oldTransType
@@ -2636,7 +2579,7 @@ func (a *Anim) Draw(ln int16) {
 	a.anim.Draw(&window, a.x+a.vel[0]-xsoffset+(sys.gameWidth-320)/2,
 		a.y+a.vel[1]+sys.gameHeight-240, 1, 1, xscl, xscl, a.yscl,
 		xshear, a.rot, 0, [2]float32{0, 0}, a.palfx, a.facing, [2]float32{1, 1},
-		a.projection, fLength, false, CustomShaderRenderData{})
+		a.projection, fLength, nil, CustomShaderRenderData{})
 }
 
 func (a *Anim) Reset() {

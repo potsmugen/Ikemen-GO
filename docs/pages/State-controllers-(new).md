@@ -1410,10 +1410,10 @@ none
 **angle = *angle* (float)**
 **xangle = *xangle* (float)**
 **yangle = *yangle* (float)**
-Rotation, as in the Explod parameters of the same names.
+Rotation, as in the Explod parameters of the same names, but independent of the player's facing.
 
 **keeptransform = *flag* (bool)**
-If set to 1, the reflection keeps the transformations of the player's sprite, such as `xshear`, and the values set here are added to them. If set to 0, only the values set here are used. Defaults to 1.
+If set to 1, the reflection keeps the transformations of the player's sprite, such as `xshear`, and the values set here are added to them. If set to 0, the rotation, `xshear`, `projection` and `focallength` of the sprite are ignored, but its scale is kept. Defaults to 1.
 
 Accepts the [ShaderSet](State-controllers-(new).md#new_shaderset) parameters with the `shader.` prefix, for example `shader.time`. (nightly build only) <!-- inherit: shaderset prefix=shader. -->
 
@@ -1488,10 +1488,10 @@ none
 **angle = *angle* (float)**
 **xangle = *xangle* (float)**
 **yangle = *yangle* (float)**
-Rotation, as in the Explod parameters of the same names.
+Rotation, as in the Explod parameters of the same names, but independent of the player's facing.
 
 **keeptransform = *flag* (bool)**
-If set to 1, the shadow keeps the transformations of the player's sprite, such as `xshear`, and the values set here are added to them. If set to 0, only the values set here are used. Defaults to 1.
+If set to 1, the shadow keeps the transformations of the player's sprite, such as `xshear`, and the values set here are added to them. If set to 0, the rotation, `xshear`, `projection` and `focallength` of the sprite are ignored, but its scale is kept. Defaults to 1.
 
 Accepts the [ShaderSet](State-controllers-(new).md#new_shaderset) parameters with the `shader.` prefix, for example `shader.time`. (nightly build only) <!-- inherit: shaderset prefix=shader. -->
 
