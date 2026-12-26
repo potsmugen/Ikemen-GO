@@ -747,6 +747,7 @@ Here is a basic template for creating a custom sprite shader that supports both 
 		float sTime;
 	};
 	layout(push_constant, std430) uniform u {
+		vec4 spriteUV;
 		vec4 palUV;
 		float p0, p1, p2, p3, p4, p5, p6, p7;
 		float p8, p9, p10, p11, p12, p13, p14, p15;
@@ -776,6 +777,7 @@ Here is a basic template for creating a custom sprite shader that supports both 
 	uniform sampler2D tex1;
 	uniform sampler2D tex2;
 
+	uniform vec4 spriteUV;
 	uniform vec4 x1x2x4x3;
 	uniform vec4 tint;
 	uniform vec3 add, mult;
@@ -835,12 +837,13 @@ vec4 GetIkemenPixel(vec2 uv) {
 	} else {
 		//vec2 uv = texcoord;
 		if (isTrapez) {
-			vec2 bounds = mix(x1x2x4x3.zw, x1x2x4x3.xy, uv.y);
-			float gap = bounds[1] - bounds[0];
-			#ifdef GL_ES
-				if (abs(gap) < 0.0001) gap = 0.0001;
-			#endif
-			uv.x = (gl_FragCoord.x - bounds[0]) / gap;
+			// The texture is squeezed at the narrower end, so stretch each row back
+			vec2 localUV = (uv - spriteUV.xy) / (spriteUV.zw - spriteUV.xy);
+			float bottom = x1x2x4x3.y - x1x2x4x3.x;
+			float top = x1x2x4x3.w - x1x2x4x3.z;
+			float row = mix(top, bottom, clamp(localUV.y, 0.0, 1.0));
+			if (abs(row) > 0.0001) localUV.x *= (abs(bottom) > abs(top) ? bottom : top) / row;
+			uv = mix(spriteUV.xy, spriteUV.zw, localUV);
 		}
 		c = COMPAT_TEXTURE(tex, uv);
 
