@@ -4259,7 +4259,8 @@ func (c *Char) clsnOverlapTrigger(box1, pid, box2 int32) bool {
 			if box == 1 {
 				return char.hitdef.attack_depth[0], char.hitdef.attack_depth[1]
 			}
-			return char.depthPlayer[0], char.depthPlayer[1]
+			depth := char.depthToBox()
+			return depth[0], depth[1]
 		}
 
 		top1, bot1 := getDepth(c, box1)
@@ -9606,10 +9607,13 @@ func (c *Char) bodyDistY(opp *Char, oc *Char) float32 {
 }
 
 func (c *Char) bodyDistZ(opp *Char, oc *Char) float32 {
-	ctop := (c.pos[2] - c.depthPlayer[0]) * c.localscl
-	cbot := (c.pos[2] + c.depthPlayer[1]) * c.localscl
-	otop := (opp.pos[2] - opp.depthPlayer[0]) * opp.localscl
-	obot := (opp.pos[2] + opp.depthPlayer[1]) * opp.localscl
+	cDepth := c.depthToBox()
+	oppDepth := opp.depthToBox()
+
+	ctop := (c.pos[2] - cDepth[0]) * c.localscl
+	cbot := (c.pos[2] + cDepth[1]) * c.localscl
+	otop := (opp.pos[2] - oppDepth[0]) * opp.localscl
+	obot := (opp.pos[2] + oppDepth[1]) * opp.localscl
 
 	if cbot < otop {
 		return (otop - cbot) / oc.localscl
@@ -11010,15 +11014,18 @@ func (c *Char) sizeToBox() [4]float32 {
 }
 
 // Returns the char's regular depth range
+// The constants use the char's own localcoord, so they must be converted in custom states
 func (c *Char) baseDepth() [2]float32 {
-	return [2]float32{-c.size.depth[0], c.size.depth[1]}
+	coordRatio := c.baselocalscl / c.localscl
+	return [2]float32{c.size.depth[0] * coordRatio, c.size.depth[1] * coordRatio}
 }
 
 // Returns depth with modifiers
 // Not an actual box but the naming consistency makes things easier to follow
+// Top and bottom are both distances from the char's position, like in attack depth
 func (c *Char) depthToBox() [2]float32 {
 	base := c.baseDepth()
-	return [2]float32{base[0] - c.depthPlayer[0], base[1] + c.depthPlayer[1]}
+	return [2]float32{base[0] + c.depthPlayer[0], base[1] + c.depthPlayer[1]}
 }
 
 // Internal helper to just get the boxes without any char or world scaling
@@ -11318,7 +11325,8 @@ func (c *Char) projClsnOverlapTrigger(index int, targetID, boxType int32) bool {
 			if box == 1 {
 				return char.hitdef.attack_depth[0], char.hitdef.attack_depth[1]
 			}
-			return char.depthPlayer[0], char.depthPlayer[1]
+			depth := char.depthToBox()
+			return depth[0], depth[1]
 		}
 
 		top, bot := getDepth(target, boxType)
@@ -11701,7 +11709,7 @@ func (c *Char) hitPrecheck(getter *Char) bool {
 	// Select getter Z axis range
 	// HitDef checks attack depth vs player depth
 	// ReversalDef checks attack depth vs attack depth
-	getterDepth := getter.depthPlayer
+	getterDepth := getter.depthToBox()
 	if c.hitdef.reversal_attr > 0 {
 		getterDepth = getter.hitdef.attack_depth
 	}
@@ -15088,9 +15096,11 @@ func (cl *CharList) hitDetectionProjectile(getter *Char) {
 				//	getter.hittmp = int8(Btoi(getter.ghv.fallflag)) + 1
 				//}
 
+				getterDepth := getter.depthToBox()
+
 				if getter.projClsnCheck(p, p.hitdef.p2clsncheck, 1, true) &&
 					sys.zAxisOverlap(p.pos[2], p.hitdef.attack_depth[0], p.hitdef.attack_depth[1], p.localscl,
-						getter.pos[2], getter.depthPlayer[0], getter.depthPlayer[1], getter.localscl) {
+						getter.pos[2], getterDepth[0], getterDepth[1], getter.localscl) {
 
 					if hitResult := c.hitResultCheck(getter, p, false); hitResult != 0 {
 						// Apply hit consequences specific to projectile vs player
@@ -15221,13 +15231,13 @@ func (cl *CharList) pushDetection(c *Char) {
 		if sys.zEnabled() {
 			cDepth := c.depthToBox()
 			cposz = c.pos[2] * c.localscl
-			cztop = cposz + cDepth[0]*c.baselocalscl
-			czbot = cposz + cDepth[1]*c.baselocalscl
+			cztop = cposz - cDepth[0]*c.localscl
+			czbot = cposz + cDepth[1]*c.localscl
 
 			gDepth := getter.depthToBox()
 			gposz = getter.pos[2] * getter.localscl
-			gztop = gposz + gDepth[0]*getter.baselocalscl
-			gzbot = gposz + gDepth[1]*getter.baselocalscl
+			gztop = gposz - gDepth[0]*getter.localscl
+			gzbot = gposz + gDepth[1]*getter.localscl
 
 			overlapZ = Min(gzbot, czbot) - Max(gztop, cztop)
 
