@@ -96,7 +96,15 @@ vec3 ikemenHueShift(vec3 color, float dhue) {
 
 // Sprite-local coordinate, 0-1 across the sprite even when it's packed in an atlas
 vec2 ikemenSpriteUV() {
-	return (texcoord - spriteUV.xy) / (spriteUV.zw - spriteUV.xy);
+	vec2 uv = (texcoord - spriteUV.xy) / (spriteUV.zw - spriteUV.xy);
+	if (isTrapez) {
+		// The texture is squeezed at the narrower end, so stretch each row back
+		float bottom = x1x2x4x3.y - x1x2x4x3.x;
+		float top = x1x2x4x3.w - x1x2x4x3.z;
+		float row = mix(top, bottom, clamp(uv.y, 0.0, 1.0));
+		if (abs(row) > 0.0001) uv.x *= (abs(bottom) > abs(top) ? bottom : top) / row;
+	}
+	return uv;
 }
 
 // Blends several samples when a sprite is drawn below about 0.65 of its size, separately for width and height.
@@ -144,19 +152,10 @@ vec4 ikemenSpriteColor(vec2 uv) {
 		final_add *= c.a;
 		final_mul.rgb *= alpha;
 	} else {
-		if (isTrapez) {
-			vec2 bounds = mix(x1x2x4x3.zw, x1x2x4x3.xy, clamp(uv.y, 0.0, 1.0));
-			float gap = bounds[1] - bounds[0];
-			#ifdef GL_ES
-				if (abs(gap) < 0.0001) gap = 0.0001;
-			#endif
-			uv.x = clamp((gl_FragCoord.x - bounds[0]) / gap, 0.0, 1.0);
-		}
-
 		// Measure the pixel footprint before clamping samples to the sprite.
 		vec2 atlasUV = mix(spriteUV.xy, spriteUV.zw, uv);
 		// Palette indices can't be averaged, so only RGBA sprites supersample
-		if (isRgba && !isTrapez && supersample) {
+		if (isRgba && supersample) {
 			c = ikemenSampleRgba(atlasUV);
 		} else {
 			c = COMPAT_TEXTURE(tex, clamp(atlasUV, spriteUV.xy, spriteUV.zw - 0.0001));
