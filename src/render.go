@@ -517,18 +517,19 @@ func applyProjection(modelview mgl.Mat4, rp RenderParams, n int, botdist, dy flo
 }
 
 // Applies shear matrix before rotation
-func applyShear(modelview mgl.Mat4, rxadd, width float32) mgl.Mat4 {
+// The top edge stays in place, like in sprites that aren't rotated
+func applyShear(modelview mgl.Mat4, rxadd, top float32) mgl.Mat4 {
 	if rxadd == 0 {
 		return modelview
 	}
 	shearMatrix := mgl.Mat4{
 		1, 0, 0, 0,
-		rxadd, 1, 0, 0,
+		-rxadd, 1, 0, 0,
 		0, 0, 1, 0,
 		0, 0, 0, 1,
 	}
 	modelview = modelview.Mul4(shearMatrix)
-	return modelview.Mul4(mgl.Translate3D(rxadd*width, 0, 0))
+	return modelview.Mul4(mgl.Translate3D(rxadd*top, 0, 0))
 }
 
 // Applies the sprite rotation path to a truetype glyph quad
@@ -588,7 +589,7 @@ func transformTextQuad(x1, y1, x2, y2, x3, y3, x4, y4, rxadd float32,
 	if !rp.rot.IsZero() {
 		modelview := mgl.Translate3D(0, screenH, 0)
 		modelview = applyProjection(modelview, rp, 0, 1, 0)
-		modelview = applyShear(modelview, rp.rxadd, rp.ys)
+		modelview = applyShear(modelview, rp.rxadd, try-rp.rcy)
 		modelview = applyRotation(modelview, rp)
 		modelview = modelview.Mul4(mgl.Translate3D(-rp.rcx, -rp.rcy, 0))
 
@@ -838,7 +839,7 @@ func renderSpriteQuad(modelview mgl.Mat4, rp RenderParams) {
 		yBottom := yTop - float32(rp.size[1])*rp.yas
 		modelview = applyProjection(modelview, rp, 0, 1, 0)
 		// Keep shear outside the BG scale and rotation, as in the regular rotated path
-		modelview = applyShear(modelview, rp.rxadd, rp.ys*float32(rp.size[1]))
+		modelview = applyShear(modelview, rp.rxadd, rp.y-(rp.rcy+rp.rcOffset[1]))
 		modelview = modelview.Mul4(mgl.Scale3D(sx, sy, 1))
 		modelview = applyRotation(modelview, rp)
 		modelview = modelview.Mul4(mgl.Translate3D(-rp.rcx, -rp.rcy, 0))
@@ -891,7 +892,7 @@ func renderSpriteQuad(modelview mgl.Mat4, rp RenderParams) {
 		}
 
 		modelview = applyProjection(modelview, rp, 0, 1, 0)
-		modelview = applyShear(modelview, rp.rxadd, rp.ys*float32(rp.size[1]))
+		modelview = applyShear(modelview, rp.rxadd, rp.y-(rp.rcy+rp.rcOffset[1]))
 		modelview = applyRotation(modelview, rp)
 		modelview = modelview.Mul4(mgl.Translate3D(-(rp.rcx + rp.rcOffset[0]), -(rp.rcy + rp.rcOffset[1]), 0))
 		drawQuads(modelview, x1, y1, x2, y2, x3, y3, x4, y4, rp.tex.GetUV(), trapez)
