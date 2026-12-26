@@ -4294,7 +4294,7 @@ func (s *System) drawDebugText(logicState drawAspectState) {
 			}
 			*y += s.debugLineHeight() * s.debugFont.yscl / debugScaleY
 			s.withAspectState(panelState, func() {
-				s.debugFont.fnt.Print(drawTxt, *x, *y, s.debugFont.xscl/debugScaleX,
+				s.debugFont.fnt.Print(drawTxt, *x, *y, 0, s.debugFont.xscl/debugScaleX,
 					s.debugFont.yscl/debugScaleY, 0, Rotation{0, 0, 0}, 0, 0, 0, 1, &s.scrrect,
 					s.debugFont.palfx, s.debugFont.frgba)
 			})
@@ -4378,7 +4378,7 @@ func (s *System) drawDebugText(logicState drawAspectState) {
 	//if s.clsnDisplay {
 	for _, t := range s.debugClsnText {
 		s.debugFont.SetColor(t.r, t.g, t.b, t.a)
-		s.debugFont.fnt.Print(t.text, t.x, t.y, s.debugFont.xscl/debugScaleX,
+		s.debugFont.fnt.Print(t.text, t.x, t.y, 0, s.debugFont.xscl/debugScaleX,
 			s.debugFont.yscl/debugScaleY, 0, Rotation{0, 0, 0}, 0, 0, 0, 0, &s.scrrect,
 			s.debugFont.palfx, s.debugFont.frgba)
 	}

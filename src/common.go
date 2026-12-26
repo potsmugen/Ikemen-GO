@@ -1482,7 +1482,7 @@ func (l *Layout) calcLBRect(window [4]int32) [4]int32 {
 	return screenRect(x, y, float32(window[2])*fs.scale, float32(window[3])*fs.scale)
 }
 
-func (l *Layout) facePosition(x, y, scale float32, spr *Sprite) (float32, float32) {
+func (l *Layout) facePosition(x, y float32) (float32, float32) {
 	// TODO: test "phantom pixel"
 	if l.facing < 0 {
 		x += sys.fightScreen.fnt_scale * sys.fightScreen.scale
@@ -1490,8 +1490,7 @@ func (l *Layout) facePosition(x, y, scale float32, spr *Sprite) (float32, float3
 	if l.vfacing < 0 {
 		y += sys.fightScreen.fnt_scale * sys.fightScreen.scale
 	}
-	xshearOffset := -l.xshear * (float32(spr.Offset[1]) * l.scale[1] * scale)
-	return x + l.offset[0]*sys.fightScreen.scale - xshearOffset, y + l.offset[1]*sys.fightScreen.scale
+	return x + l.offset[0]*sys.fightScreen.scale, y + l.offset[1]*sys.fightScreen.scale
 }
 
 func (l *Layout) DrawFaceSprite(x, y float32, ln int16, s *Sprite, fx *PalFX, fscale float32, window *[4]int32) {
@@ -1505,9 +1504,12 @@ func (l *Layout) DrawFaceSprite(x, y float32, ln int16, s *Sprite, fx *PalFX, fs
 		if s.coldepth <= 8 && s.PalTex == nil {
 			s.PalTex = s.CachePalTex(s.Pal)
 		}
-		x, y = l.facePosition(x, y, fscale, s)
-		s.Draw(x, y,
-			l.scale[0]*float32(l.facing)*fscale, l.scale[1]*float32(l.vfacing)*fscale,
+		x, y = l.facePosition(x, y)
+		xs := l.scale[0] * float32(l.facing) * fscale
+		ys := l.scale[1] * float32(l.vfacing) * fscale
+		// Xshear offset correction
+		xsoffset := -l.xshear * (float32(s.Offset[1]) * ys)
+		s.Draw(x-xsoffset, y, xs, ys,
 			-l.xshear, l.rot, int32(l.projection), l.fLength*sys.fightScreen.scale, fx, drawwindow)
 	}
 }
@@ -1517,12 +1519,14 @@ func (l *Layout) DrawFaceAnim(x, y float32, ln int16, a *Animation, fx *PalFX, s
 		return
 	}
 	window := l.calcLBRect(l.window)
-	x, y = l.facePosition(x, y, scale, a.spr)
+	x, y = l.facePosition(x, y)
 	x += (sys.gameWidth - 320) / 2
 	y += sys.gameHeight - 240
 	xs := l.scale[0] * float32(l.facing) * scale
 	ys := l.scale[1] * float32(l.vfacing) * scale
-	a.Draw(&window, x, y, 1, 1, xs, xs, ys, -l.xshear, l.rot, 0, [2]float32{},
+	// Xshear offset correction
+	xsoffset := a.shearOffset(-l.xshear, ys)
+	a.Draw(&window, x-xsoffset, y, 1, 1, xs, xs, ys, -l.xshear, l.rot, 0, [2]float32{},
 		fx, 1, [2]float32{1, 1}, int32(l.projection), l.fLength*sys.fightScreen.scale, nil, CustomShaderRenderData{})
 }
 
@@ -1551,17 +1555,24 @@ func (l *Layout) DrawAnim(r *[4]int32, x, y, scl, xscl, yscl float32, ln int16, 
 		}
 		// Xshear offset correction
 		xshear := -l.xshear
-		xsoffset := xshear * (float32(a.spr.Offset[1]) * l.scale[1] * scl)
+		ys := (l.scale[1] * yscl) * float32(l.vfacing)
+		xsoffset := a.shearOffset(xshear, ys)
 
 		a.Draw(drawwindow, x+l.offset[0]-xsoffset, y+l.offset[1]+float32(sys.gameHeight-240),
 			scl, scl, (l.scale[0]*xscl)*float32(l.facing), (l.scale[0]*xscl)*float32(l.facing),
-			(l.scale[1]*yscl)*float32(l.vfacing), xshear*scl, l.rot,
+			ys, xshear, l.rot,
 			float32(sys.gameWidth-320)/2, [2]float32{0, 0},
 			palfx, 1, [2]float32{1, 1}, int32(l.projection), l.fLength, nil, CustomShaderRenderData{})
 	}
 }
 
 func (l *Layout) DrawText(x, y, scl float32, ln int16,
+	text string, f *Fnt, b, a int32, palfx *PalFX, frgba [4]float32) {
+	l.DrawTextLine(x, y, 0, scl, ln, text, f, b, a, palfx, frgba)
+}
+
+// Draws one line of a text block. lineY is the distance from the block's position
+func (l *Layout) DrawTextLine(x, y, lineY, scl float32, ln int16,
 	text string, f *Fnt, b, a int32, palfx *PalFX, frgba [4]float32) {
 	if l.layerno == ln {
 		drawwindow := &sys.scrrect
@@ -1577,13 +1588,9 @@ func (l *Layout) DrawText(x, y, scl float32, ln int16,
 		if l.vfacing < 0 {
 			y += sys.fightScreen.fnt_scale
 		}
-		// Xshear offset correction
-		xshear := -l.xshear
-		xsoffset := xshear * (float32(f.offset[1]) * l.scale[1] * scl)
-
-		f.Print(text, (x+l.offset[0]-xsoffset)*scl, (y+l.offset[1])*scl,
+		f.Print(text, (x+l.offset[0])*scl, (y+l.offset[1])*scl, lineY*scl,
 			l.scale[0]*sys.fightScreen.fnt_scale*float32(l.facing)*scl,
-			l.scale[1]*sys.fightScreen.fnt_scale*float32(l.vfacing)*scl, xshear, l.rot,
+			l.scale[1]*sys.fightScreen.fnt_scale*float32(l.vfacing)*scl, -l.xshear, l.rot,
 			int32(l.projection), l.fLength*scl, b, a, drawwindow, palfx, frgba)
 	}
 }
@@ -1796,7 +1803,7 @@ func (ats *AnimTextSnd) Draw(x, y float32, layerno int16, f map[int]*Fnt, scale 
 			}
 			lineH := float32(ff.Size[1])*ats.text.lay.scale[1]*sys.fightScreen.fnt_scale +
 				float32(ff.Spacing[1])*ats.text.lay.scale[1]*sys.fightScreen.fnt_scale
-			ats.text.lay.DrawText(x, y+float32(k)*lineH,
+			ats.text.lay.DrawTextLine(x, y, float32(k)*lineH,
 				scale, layerno, v, ff, ats.text.font[1], ats.text.font[2], ats.text.palfx, ats.text.frgba)
 		}
 	}
