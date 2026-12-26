@@ -1177,7 +1177,7 @@ func (a *Animation) Draw(window *[4]int32, x, y, xcs, ycs, xs, xbs, ys,
 		xbs:            xcs * xbs * h * sys.widthScale,
 		ys:             ys * sys.heightScale,
 		vs:             1,
-		rxadd:          xcs * rxadd * sys.widthScale / sys.heightScale,
+		rxadd:          rxadd * sys.widthScale / sys.heightScale,
 		xas:            h,
 		yas:            v,
 		rot:            rot,
@@ -1587,7 +1587,7 @@ func (dl DrawList) draw(layerno int32, under bool, cameraX, cameraY, cameraScl f
 
 		// Xshear offset correction
 		xshear := -s.xshear
-		xsoffset := xshear * (float32(s.anim.spr.Offset[1]) * s.scl[1] * cs)
+		xsoffset := xshear * (float32(s.anim.spr.Offset[1]) * s.scl[1])
 
 		// Sprite window, which can be from the Char, Explod, or Projectile
 		drawwindow := &sys.scrrect
@@ -1819,12 +1819,7 @@ func (sl ShadowList) draw(x, y, camScl float32) {
 			}
 		}
 
-		if rot.angle != 0 {
-			xshear = -xshear
-			offsetX -= xrotoff
-		} else {
-			offsetX += xrotoff
-		}
+		offsetX += xrotoff
 
 		// With a shearing effect, the Y position should also affect the X position when not grounded
 		if xshear != 0 {
@@ -2081,7 +2076,7 @@ func (rl ReflectionList) draw(x, y, camScl float32) {
 		offsetY := s.reflectOffset[1] + sys.stage.reflection.offset[1]*sys.stage.localscl
 
 		// Rotation offset
-		xrotoff := xshear * yscale * (float32(s.anim.spr.Offset[1]) * s.scl[1] * scl)
+		xrotoff := xshear * yscale * (float32(s.anim.spr.Offset[1]) * s.scl[1])
 
 		// Add custom or stage reflection rotation to original sprite rotation
 		addRot := func(baseAngle float32, customAngle float32, stageAngle float32) float32 {
@@ -2110,12 +2105,7 @@ func (rl ReflectionList) draw(x, y, camScl float32) {
 			}
 		}
 
-		if rot.angle != 0 {
-			xshear = -xshear
-			offsetX -= xrotoff
-		} else {
-			offsetX += xrotoff
-		}
+		offsetX += xrotoff
 
 		// With a shearing effect, the Y position should also affect the X position when not grounded
 		if xshear != 0 {
