@@ -2936,8 +2936,7 @@ func (co *FightScreenCombo) draw(layerno int16, f map[int]*Fnt, side int) {
 	if len(lines) > 0 && ffText != nil {
 		// Draw each line
 		for i, line := range lines {
-			y := drawBlockY + float32(i)*lineHeight
-			co.text[tv].lay.DrawText(drawBlockX, y, finalScale, layerno, line,
+			co.text[tv].lay.DrawTextLine(drawBlockX, drawBlockY, float32(i)*lineHeight, finalScale, layerno, line,
 				ffText, co.text[tv].font[1], co.text[tv].font[2],
 				co.text[tv].palfx, co.text[tv].frgba)
 		}

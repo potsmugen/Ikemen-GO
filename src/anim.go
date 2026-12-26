@@ -1080,6 +1080,12 @@ func (a *Animation) airOffset(xs, ys float32, fix [2]float32) (xoff, yoff float3
 	return
 }
 
+// How far xshear moves the sprite's axis, so that callers can undo it
+func (a *Animation) shearOffset(xshear, ys float32) float32 {
+	_, v, _ := a.drawSub1(0, 1)
+	return xshear * float32(a.spr.Offset[1]) * ys * v
+}
+
 func (a *Animation) Draw(window *[4]int32, x, y, xcs, ycs, xs, xbs, ys,
 	rxadd float32, rot Rotation, rcx float32, rotPivot [2]float32, pfx *PalFX, facing float32,
 	airOffsetFix [2]float32, projectionMode int32, fLength float32,
@@ -1148,7 +1154,10 @@ func (a *Animation) Draw(window *[4]int32, x, y, xcs, ycs, xs, xbs, ys,
 				space += ys * float32(a.spr.Size[1])
 			}
 			if space != 0 {
-				y -= float32(int(y/space)) * space
+				wrap := float32(int(y/space)) * space
+				y -= wrap
+				// Rows are moved sideways by shear, so X must follow
+				x -= wrap * rxadd * Sign(xs) * Sign(ys)
 			}
 		}
 		rcx = rcx * sys.widthScale
@@ -1642,7 +1651,7 @@ func (dl DrawList) draw(layerno int32, under bool, cameraX, cameraY, cameraScl f
 
 		// Xshear offset correction
 		xshear := -s.xshear
-		xsoffset := xshear * (float32(s.anim.spr.Offset[1]) * s.scl[1])
+		xsoffset := s.anim.shearOffset(xshear, s.scl[1])
 
 		// Sprite window, which can be from the Char, Explod, or Projectile
 		drawwindow := &sys.scrrect
@@ -2557,7 +2566,7 @@ func (a *Anim) Draw(ln int16) {
 	xshear := -a.xshear
 	var xsoffset float32
 	if a.anim.spr != nil {
-		xsoffset = xshear * (float32(a.anim.spr.Offset[1]) * a.yscl)
+		xsoffset = a.anim.shearOffset(xshear, a.yscl)
 	}
 
 	// Facing correction
