@@ -9591,6 +9591,26 @@ func triggerFunctions(l *lua.LState) {
 			l.Push(lua.LNumber(sys.stage.sdw.offset[0]))
 		case "shadow.offset.y":
 			l.Push(lua.LNumber(sys.stage.sdw.offset[1]))
+		case "shadow.xscale":
+			l.Push(lua.LNumber(sys.stage.sdw.xscale))
+		case "shadow.angle":
+			l.Push(lua.LNumber(sys.stage.sdw.rot.angle))
+		case "shadow.xangle":
+			l.Push(lua.LNumber(sys.stage.sdw.rot.xangle))
+		case "shadow.yangle":
+			l.Push(lua.LNumber(sys.stage.sdw.rot.yangle))
+		case "shadow.focallength":
+			l.Push(lua.LNumber(sys.stage.sdw.fLength))
+		case "shadow.projection":
+			l.Push(lua.LString(sys.stage.sdw.projection.TriggerValue()))
+		case "shadow.window.x1":
+			l.Push(lua.LNumber(sys.stage.sdw.window[0]))
+		case "shadow.window.y1":
+			l.Push(lua.LNumber(sys.stage.sdw.window[1]))
+		case "shadow.window.x2":
+			l.Push(lua.LNumber(sys.stage.sdw.window[2]))
+		case "shadow.window.y2":
+			l.Push(lua.LNumber(sys.stage.sdw.window[3]))
 		case "shadow.shader":
 			l.Push(lua.LString(sys.stage.sdw.shader.name))
 		case "reflection.intensity":
@@ -9615,6 +9635,26 @@ func triggerFunctions(l *lua.LState) {
 			l.Push(lua.LNumber(int32((sys.stage.reflection.color & 0xFF00) >> 8)))
 		case "reflection.color.b":
 			l.Push(lua.LNumber(int32(sys.stage.reflection.color & 0xFF)))
+		case "reflection.xscale":
+			l.Push(lua.LNumber(sys.stage.reflection.xscale))
+		case "reflection.angle":
+			l.Push(lua.LNumber(sys.stage.reflection.rot.angle))
+		case "reflection.xangle":
+			l.Push(lua.LNumber(sys.stage.reflection.rot.xangle))
+		case "reflection.yangle":
+			l.Push(lua.LNumber(sys.stage.reflection.rot.yangle))
+		case "reflection.focallength":
+			l.Push(lua.LNumber(sys.stage.reflection.fLength))
+		case "reflection.projection":
+			l.Push(lua.LString(sys.stage.reflection.projection.TriggerValue()))
+		case "reflection.window.x1":
+			l.Push(lua.LNumber(sys.stage.reflection.window[0]))
+		case "reflection.window.y1":
+			l.Push(lua.LNumber(sys.stage.reflection.window[1]))
+		case "reflection.window.x2":
+			l.Push(lua.LNumber(sys.stage.reflection.window[2]))
+		case "reflection.window.y2":
+			l.Push(lua.LNumber(sys.stage.reflection.window[3]))
 		case "reflection.shader":
 			l.Push(lua.LString(sys.stage.reflection.shader.name))
 		default:
