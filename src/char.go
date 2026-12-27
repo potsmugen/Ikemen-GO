@@ -11321,7 +11321,7 @@ func (c *Char) projClsnCheckSingle(p *Projectile, cbox, pbox int32, fromHitdef b
 		if owner := p.owner(); owner != nil {
 			buf := c.clsnFilterBuf[:0]
 			for i, b := range boxes2 {
-				if c.attrCheckBox(owner, &p.hitdef, cbox, int32(i)) {
+				if c.hitByCheck(owner, &p.hitdef, cbox, int32(i)) {
 					buf = append(buf, b)
 				}
 			}
@@ -11462,7 +11462,7 @@ func (c *Char) clsnCheckSingle(getter *Char, charbox, getterbox int32, fromHitde
 	if fromHitdef && c.hitdef.reversal_attr <= 0 && getterbox > 0 && getter.hasBoxHitBy() {
 		buf := getter.clsnFilterBuf[:0]
 		for i, b := range boxes2 {
-			if getter.attrCheckBox(c, &c.hitdef, getterbox, int32(i)) {
+			if getter.hitByCheck(c, &c.hitdef, getterbox, int32(i)) {
 				buf = append(buf, b)
 			}
 		}
@@ -11573,8 +11573,8 @@ func (c *Char) checkHitByAllSlots(getterno int, getterid, ghdattr, attrsca, boxg
 	return nonStackHit
 }
 
-// Check if HitDef attributes can hit a player
-func (c *Char) attrCheck(getter *Char, ghd *HitDef) bool {
+// Check if a HitDef or ReversalDef can affect a player, based on its parameters
+func (c *Char) hitParamCheck(getter *Char, ghd *HitDef) bool {
 	// Unhittable time invalidates anything
 	if c.unhittableTime > 0 {
 		return false
@@ -11621,13 +11621,7 @@ func (c *Char) attrCheck(getter *Char, ghd *HitDef) bool {
 		}
 
 		// SCA must match
-		scaMatch := c.hitdef.attr&ghd.reversal_attr&int32(ST_MASK) != 0
-		// Mugen fallback
-		// Mugen swaps the attacker's statetype into a HitDef's SCA on Clsn contact, but not a ReversalDef's
-		if !scaMatch && c.hitdef.reversal_attr <= 0 && c.stWgi().ikemenver[0] == 0 && c.stWgi().ikemenver[1] == 0 {
-			scaMatch = int32(c.ss.stateType)&ghd.reversal_attr&int32(ST_SCA) != 0
-		}
-		if !scaMatch {
+		if c.hitdef.attr&ghd.reversal_attr&int32(ST_MASK) == 0 {
 			return false
 		}
 
@@ -11669,34 +11663,13 @@ func (c *Char) attrCheck(getter *Char, ghd *HitDef) bool {
 		return false
 	}
 
-	// HitBy and NotHitBy checks
-	attrsca := hitAttrSCA(getter, ghd)
-	if !c.checkHitByAllSlots(getter.playerNo, getter.id, ghd.attr, attrsca, -1, -1) {
-		return false
-	}
-
 	return true
 }
 
-// Run HitBy checks with Clsn filters enabled
-func (c *Char) attrCheckBox(getter *Char, ghd *HitDef, boxgroup, boxindex int32) bool {
-	attrsca := hitAttrSCA(getter, ghd)
-	return c.checkHitByAllSlots(getter.playerNo, getter.id, ghd.attr, attrsca, boxgroup, boxindex)
-}
-
-// Mugen compatibility for the SCA checks of HitBy, NotHitBy and HitOverride
-func hitAttrSCA(getter *Char, ghd *HitDef) int32 {
-	// Mugen replaces the HitDef's SCA attribute with the attacker's statetype right before the HitBy check
-	// The new SCA is kept, so ReversalDef sees it too (handled in attrCheck)
-	// Ikemen emulates this for Mugen chars by using the statetype for the check instead
-	// This leaves the attribute itself unchanged, so HitDefAttr differs from Mugen once it swaps
-	// Ikemen chars just use the SCA attribute as documented
-	// Mugen only swaps a char's own HitDef, not projectiles or ReversalDefs
-	if !ghd.isprojectile && ghd.reversal_attr <= 0 && getter.stWgi().ikemenver[0] == 0 && getter.stWgi().ikemenver[1] == 0 {
-		// Statetype L leaves no SCA flags, so the HitDef can't hit while lying down
-		return int32(getter.ss.stateType) & int32(ST_SCA)
-	}
-	return ghd.attr & int32(ST_MASK)
+// Check if HitBy and NotHitBy allow a HitDef to hit
+// The box parameters are -1 when not checking a specific Clsn box
+func (c *Char) hitByCheck(getter *Char, ghd *HitDef, boxgroup, boxindex int32) bool {
+	return c.checkHitByAllSlots(getter.playerNo, getter.id, ghd.attr, ghd.attr&int32(ST_MASK), boxgroup, boxindex)
 }
 
 // Whether any active slot is box specific, so the filtering can be skipped in the common case
@@ -11709,7 +11682,8 @@ func (c *Char) hasBoxHitBy() bool {
 	return false
 }
 
-// Cheap checks for whether c's attack can hit getter. Clsn and the getter's own attack are checked later
+// Cheap checks for whether c's attack can hit getter
+// Clsn, HitBy and the getter's own attack are checked later
 // For a ReversalDef, "hit" means reversing the getter's HitDef
 func (c *Char) hitPrecheck(getter *Char) bool {
 	if !c.hitActive || c.hitdef.hitonce < 0 {
@@ -11741,8 +11715,8 @@ func (c *Char) hitPrecheck(getter *Char) bool {
 		return false
 	}
 
-	// Getter can't be hit by the HitDef attributes at all
-	if !getter.attrCheck(c, &c.hitdef) {
+	// HitDef parameter checks, such as hitflag and chainID
+	if !getter.hitParamCheck(c, &c.hitdef) {
 		return false
 	}
 
@@ -11759,6 +11733,28 @@ func (c *Char) hitPrecheck(getter *Char) bool {
 		c.pos[2], c.hitdef.attack_depth[0], c.hitdef.attack_depth[1], c.localscl,
 		getter.pos[2], getterDepth[0], getterDepth[1], getter.localscl,
 	)
+}
+
+// Whether c's attack touches the getter without being blocked by HitBy
+func (c *Char) hitClsnCheck(getter *Char) bool {
+	// ReversalDef ignores HitBy
+	if c.hitdef.reversal_attr > 0 {
+		return c.clsnCheck(getter, 1, c.hitdef.p2clsncheck, true)
+	}
+
+	// In Mugen, the attacker's statetype replaces the HitDef's SCA attribute on contact, even if HitBy then blocks the hit
+	// Ikemen chars just use the SCA attribute as documented
+	// Known issue (rare): if this attack touches two enemies using ReversalDef, the second one can block it without reversing it
+	if c.stWgi().ikemenver[0] == 0 && c.stWgi().ikemenver[1] == 0 {
+		if !c.clsnCheck(getter, 1, c.hitdef.p2clsncheck, false) {
+			return false
+		}
+		// Statetype L leaves no SCA flags, so the HitDef can't hit while lying down
+		c.hitdef.attr = c.hitdef.attr&^int32(ST_MASK) | int32(c.ss.stateType)&int32(ST_SCA)
+	}
+
+	// This Clsn check also skips any boxes that HitBy or NotHitBy protect
+	return getter.hitByCheck(c, &c.hitdef, -1, -1) && c.clsnCheck(getter, 1, c.hitdef.p2clsncheck, true)
 }
 
 // Decide which of two attacks that reach each other gets to hit
@@ -11812,7 +11808,7 @@ func (c *Char) resolveHitTrade(getter *Char) (cHits, getterHits bool) {
 // - If both win but one hit then fails (hitonce spent on a closer target, or a third char's throw), the other still skipped p1stateno
 // - A trade also skips the p1stateno "already hit" check, so such an attack can still land as a plain hit while a third char throws its owner
 // - Getter's juggle check runs before its own pass inherits juggle points (inheritJuggle), so it may use last frame's value
-func (c *Char) clsnTradeCheck(getter *Char) (hitLanded, hitTraded bool) {
+func (c *Char) hitTradeCheck(getter *Char) (hitLanded, hitTraded bool) {
 	// Check if this pair was already decided this frame. Only winners are stored
 	// If nobody won (e.g. Dodge) the trade is simply decided again
 	cWon, getterWon := false, false
@@ -11828,7 +11824,10 @@ func (c *Char) clsnTradeCheck(getter *Char) (hitLanded, hitTraded bool) {
 		return cWon, cWon && getterWon
 	}
 
-	if !c.clsnCheck(getter, 1, c.hitdef.p2clsncheck, true) {
+	// This comes before the contact check, which can change the SCA attribute that the getter's ReversalDef looks at
+	getterCanHit := getter.hitPrecheck(c)
+
+	if !c.hitClsnCheck(getter) {
 		return false, false
 	}
 
@@ -11838,8 +11837,7 @@ func (c *Char) clsnTradeCheck(getter *Char) (hitLanded, hitTraded bool) {
 
 	// No trade if either attack is invalid or getter can't hit back
 	// For instance, a lower priority exchanging with a higher priority whose Clsn1 misses is not a trade
-	if !cValid || !getterValid || !getter.hitPrecheck(c) ||
-		!getter.clsnCheck(c, 1, getter.hitdef.p2clsncheck, true) {
+	if !cValid || !getterValid || !getterCanHit || !getter.hitClsnCheck(c) {
 		return true, false
 	}
 
@@ -12083,7 +12081,7 @@ func (c *Char) hitResultCheck(getter *Char, proj *Projectile, hitTraded bool) (h
 				continue
 			}
 			// Check SCA attributes
-			if ho.attr&hitAttrSCA(c, hd) == 0 {
+			if ho.attr&hd.attr&int32(ST_MASK) == 0 {
 				continue
 			}
 			// Check guardflag
@@ -14862,7 +14860,7 @@ func (cl *CharList) hitDetectionPlayer(c *Char) {
 			break
 		}
 
-		hitLanded, hitTraded := c.clsnTradeCheck(getter)
+		hitLanded, hitTraded := c.hitTradeCheck(getter)
 		if !hitLanded {
 			continue
 		}
@@ -15130,7 +15128,7 @@ func (cl *CharList) hitDetectionProjectile(getter *Char) {
 			if canJuggle && !(getter.stchtmp && (getter.csf(CSF_gethit) || getter.acttmp > 0)) &&
 				(!ap_projhit || p.hitdef.attr&int32(AT_AP) == 0) &&
 				(p.hitpause <= 0 || p.contactflag) && p.curmisstime <= 0 && p.hitdef.hitonce >= 0 &&
-				getter.attrCheck(c, &p.hitdef) {
+				getter.hitParamCheck(c, &p.hitdef) && getter.hitByCheck(c, &p.hitdef, -1, -1) {
 
 				// Save enemy's hittmp var so we can temporarily modify it
 				// Maybe this is no longer necessary
