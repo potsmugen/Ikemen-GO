@@ -797,6 +797,12 @@ func (hd *HitDef) reset(c *Char, proj *Projectile) {
 		}
 	}
 
+	// The size constants use the char's own localcoord, so they must be converted in custom states
+	constRatio := c.baselocalscl / c.localscl
+	if proj != nil {
+		constRatio = c.baselocalscl / proj.localscl
+	}
+
 	*hd = HitDef{
 		isprojectile: proj != nil,
 		statePN:      -1,
@@ -910,7 +916,7 @@ func (hd *HitDef) reset(c *Char, proj *Projectile) {
 		fall_envshake_ampl:  IErr,
 		fall_envshake_phase: float32(math.NaN()),
 		fall_envshake_mul:   1.0,
-		attack_depth:        [2]float32{c.size.attack.depth[0], c.size.attack.depth[1]},
+		attack_depth:        [2]float32{c.size.attack.depth[0] * constRatio, c.size.attack.depth[1] * constRatio},
 		unhittabletime:      [2]int32{IErr, IErr},
 		stand_friction:      float32(math.NaN()),
 		crouch_friction:     float32(math.NaN()),
@@ -929,9 +935,9 @@ func (hd *HitDef) reset(c *Char, proj *Projectile) {
 
 	// Guard distance if projectile
 	if proj != nil {
-		hd.guard_dist_x = [2]float32{c.size.proj.attack.dist.width[0], c.size.proj.attack.dist.width[1]}
-		hd.guard_dist_y = [2]float32{c.size.proj.attack.dist.height[0], c.size.proj.attack.dist.height[1]}
-		hd.guard_dist_z = [2]float32{c.size.proj.attack.dist.depth[0], c.size.proj.attack.dist.depth[1]}
+		hd.guard_dist_x = [2]float32{c.size.proj.attack.dist.width[0] * constRatio, c.size.proj.attack.dist.width[1] * constRatio}
+		hd.guard_dist_y = [2]float32{c.size.proj.attack.dist.height[0] * constRatio, c.size.proj.attack.dist.height[1] * constRatio}
+		hd.guard_dist_z = [2]float32{c.size.proj.attack.dist.depth[0] * constRatio, c.size.proj.attack.dist.depth[1] * constRatio}
 	}
 
 	// PalFX
@@ -11005,9 +11011,9 @@ func (c *Char) baseSizeBox() [4]float32 {
 	}
 
 	// The constants use the char's own localcoord, so they must be converted in custom states
-	coordRatio := c.baselocalscl / c.localscl
+	constRatio := c.baselocalscl / c.localscl
 	for i := range box {
-		box[i] *= coordRatio
+		box[i] *= constRatio
 	}
 	return box
 }
@@ -11043,8 +11049,8 @@ func (c *Char) sizeToBox() [4]float32 {
 // Returns the char's regular depth range
 // The constants use the char's own localcoord, so they must be converted in custom states
 func (c *Char) baseDepth() [2]float32 {
-	coordRatio := c.baselocalscl / c.localscl
-	return [2]float32{c.size.depth[0] * coordRatio, c.size.depth[1] * coordRatio}
+	constRatio := c.baselocalscl / c.localscl
+	return [2]float32{c.size.depth[0] * constRatio, c.size.depth[1] * constRatio}
 }
 
 // Returns depth with modifiers
@@ -11129,13 +11135,13 @@ func (c *Char) getClsnLocal(group int32) []ClsnFinal {
 	if group == 1 || group == 2 {
 		s := c.clsnScaleLocal()
 		// These boxes use the animation owner's localcoord, so they must be converted in custom states
-		coordRatio := c.animlocalscl / c.localscl
+		animRatio := c.animlocalscl / c.localscl
 		for i := range boxes {
 			b := &boxes[i]
-			b.rect[0] *= s[0] * coordRatio
-			b.rect[1] *= s[1] * coordRatio
-			b.rect[2] *= s[0] * coordRatio
-			b.rect[3] *= s[1] * coordRatio
+			b.rect[0] *= s[0] * animRatio
+			b.rect[1] *= s[1] * animRatio
+			b.rect[2] *= s[0] * animRatio
+			b.rect[3] *= s[1] * animRatio
 		}
 	}
 
@@ -14223,6 +14229,9 @@ func (c *Char) cueDraw() {
 				// Ikemen works differently and as you'd expect it to
 				drawZoff := sys.posZtoYoffset(c.interPos[2], c.localscl)
 
+				// The constant uses the char's own localcoord, even in custom states
+				shadowOffsetConst := c.size.shadowoffset * c.baselocalscl
+
 				// Where the sprite is drawn when the char stands on the ground
 				groundLevel := c.offsetY() * c.localscl
 				if sys.zEnabled() {
@@ -14246,7 +14255,7 @@ func (c *Char) cueDraw() {
 				ss.shadowAlpha = 255 - c.alpha[1]
 				ss.shadowOffset = [2]float32{
 					c.shadowOffset[0] * c.localscl,
-					(c.size.shadowoffset+c.shadowOffset[1])*c.localscl + sdwYscale*drawZoff + drawZoff,
+					shadowOffsetConst + c.shadowOffset[1]*c.localscl + sdwYscale*drawZoff + drawZoff,
 				}
 				ss.groundLevel = groundLevel
 
@@ -14304,7 +14313,7 @@ func (c *Char) cueDraw() {
 				rs.SpriteData = reflectSD
 				rs.reflectOffset = [2]float32{
 					c.reflectOffset[0] * c.localscl,
-					(c.size.shadowoffset+c.reflectOffset[1])*c.localscl + refYscale*drawZoff + drawZoff,
+					shadowOffsetConst + c.reflectOffset[1]*c.localscl + refYscale*drawZoff + drawZoff,
 				}
 				rs.groundLevel = groundLevel
 
