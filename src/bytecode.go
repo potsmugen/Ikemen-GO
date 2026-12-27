@@ -5771,9 +5771,11 @@ func (sc stateDef) Run(c *Char) {
 				//c.clearHitDef()
 				c.hitdef.reset(c, nil)
 				// Reset AttackDist
-				c.hitdef.guard_dist_x = [2]float32{c.size.attack.dist.width[0], c.size.attack.dist.width[1]}
-				c.hitdef.guard_dist_y = [2]float32{c.size.attack.dist.height[0], c.size.attack.dist.height[1]}
-				c.hitdef.guard_dist_z = [2]float32{c.size.attack.dist.depth[0], c.size.attack.dist.depth[1]}
+				// The constants use the char's own localcoord, so they must be converted in custom states
+				constRatio := c.baselocalscl / c.localscl
+				c.hitdef.guard_dist_x = [2]float32{c.size.attack.dist.width[0] * constRatio, c.size.attack.dist.width[1] * constRatio}
+				c.hitdef.guard_dist_y = [2]float32{c.size.attack.dist.height[0] * constRatio, c.size.attack.dist.height[1] * constRatio}
+				c.hitdef.guard_dist_z = [2]float32{c.size.attack.dist.depth[0] * constRatio, c.size.attack.dist.depth[1] * constRatio}
 			}
 		case stateDef_sprpriority:
 			c.sprPriority = exp[0].evalI(c)
