@@ -5971,7 +5971,7 @@ func (sc playSnd) Run(c *Char, _ []int32) bool {
 	}
 
 	params := newPlaySndParams()
-	params.localScale = crun.localscl
+	params.localScale = c.localscl // Not crun here
 	params.sourceID = crun.id
 	params.log = true
 
@@ -6475,7 +6475,10 @@ func (sc helper) Run(c *Char, _ []int32) bool {
 		return false
 	}
 
+	// Mugen has a bug where size values set in custom states are not converted to the helper's own localcoord
+	// Ikemen has the same bug but no issues have arised yet
 	redirscale := c.localscl / crun.localscl
+
 	pt := PT_P1
 	var f, st int32 = 1, 0
 	var extmap bool
@@ -6504,33 +6507,33 @@ func (sc helper) Run(c *Char, _ []int32) bool {
 		case helper_size_yscale:
 			h.size.yscale = exp[0].evalF(c)
 		case helper_size_ground_back:
-			h.size.standbox[0] = exp[0].evalF(c) * -1
+			h.size.standbox[0] = exp[0].evalF(c) * -1 * redirscale
 		case helper_size_ground_front:
-			h.size.standbox[2] = exp[0].evalF(c)
+			h.size.standbox[2] = exp[0].evalF(c) * redirscale
 		case helper_size_air_back:
-			h.size.airbox[0] = exp[0].evalF(c) * -1
+			h.size.airbox[0] = exp[0].evalF(c) * -1 * redirscale
 		case helper_size_air_front:
-			h.size.airbox[2] = exp[0].evalF(c)
+			h.size.airbox[2] = exp[0].evalF(c) * redirscale
 		case helper_size_height:
-			h.size.standbox[1] = exp[0].evalF(c) * -1
+			h.size.standbox[1] = exp[0].evalF(c) * -1 * redirscale
 		case helper_size_proj_doscale:
 			h.size.proj.doscale = exp[0].evalI(c)
 		case helper_size_head_pos:
-			h.size.head.pos[0] = exp[0].evalF(c)
+			h.size.head.pos[0] = exp[0].evalF(c) * redirscale
 			if len(exp) > 1 {
-				h.size.head.pos[1] = exp[1].evalF(c)
+				h.size.head.pos[1] = exp[1].evalF(c) * redirscale
 			}
 		case helper_size_mid_pos:
-			h.size.mid.pos[0] = exp[0].evalF(c)
+			h.size.mid.pos[0] = exp[0].evalF(c) * redirscale
 			if len(exp) > 1 {
-				h.size.mid.pos[1] = exp[1].evalF(c)
+				h.size.mid.pos[1] = exp[1].evalF(c) * redirscale
 			}
 		case helper_size_shadowoffset:
-			h.size.shadowoffset = exp[0].evalF(c)
+			h.size.shadowoffset = exp[0].evalF(c) * redirscale
 		case helper_size_depth:
-			h.size.depth[0] = exp[0].evalF(c)
+			h.size.depth[0] = exp[0].evalF(c) * redirscale
 			if len(exp) > 1 {
-				h.size.depth[1] = exp[1].evalF(c)
+				h.size.depth[1] = exp[1].evalF(c) * redirscale
 			}
 		case helper_size_weight:
 			h.size.weight = exp[0].evalI(c)
@@ -7395,6 +7398,9 @@ func (sc explod) Run(c *Char, _ []int32) bool {
 }
 
 func (sc explod) parseInterpolation(c *Char, e *Explod, paramID byte, exp []BytecodeExp, pfd *PalFXDef) {
+	// Explods keep the localcoord they were created with, so use theirs instead of the char's
+	redirscale := c.localscl / e.localscl
+
 	switch paramID {
 	case explod_interpolation_time:
 		e.interpolate_time[0] = exp[0].evalI(c)
@@ -7406,11 +7412,11 @@ func (sc explod) parseInterpolation(c *Char, e *Explod, paramID byte, exp []Byte
 		e.interpolate_animelem[1] = exp[0].evalI(c)
 		e.interpolate_animelem[0] = e.animelem
 	case explod_interpolation_pos:
-		e.interpolate_pos[3] = exp[0].evalF(c)
+		e.interpolate_pos[3] = exp[0].evalF(c) * redirscale
 		if len(exp) > 1 {
-			e.interpolate_pos[4] = exp[1].evalF(c)
+			e.interpolate_pos[4] = exp[1].evalF(c) * redirscale
 			if len(exp) > 2 {
-				e.interpolate_pos[5] = exp[2].evalF(c)
+				e.interpolate_pos[5] = exp[2].evalF(c) * redirscale
 			}
 		}
 	case explod_interpolation_scale:
@@ -7430,7 +7436,7 @@ func (sc explod) parseInterpolation(c *Char, e *Explod, paramID byte, exp []Byte
 	case explod_interpolation_yangle:
 		e.interpolate_rot[1].yangle = exp[0].evalF(c)
 	case explod_interpolation_focallength:
-		e.interpolate_fLength[1] = exp[0].evalF(c)
+		e.interpolate_fLength[1] = exp[0].evalF(c) * redirscale
 	case explod_interpolation_xshear:
 		e.interpolate_xshear[1] = exp[0].evalF(c)
 	case explod_interpolation_pfx_mul:
@@ -7472,7 +7478,10 @@ func (sc modifyExplod) Run(c *Char, _ []int32) bool {
 		return false
 	}
 
+	// TODO: This is wrong if the char changed localcoord after creating the explod
+	// Fixing it would need a separate scale for each explod, so it's not worth it at the moment
 	redirscale := c.localscl / crun.localscl
+
 	eid := int32(-1)
 	idx := int(-1)
 	rp := [2]int32{-1, 0}
@@ -8557,7 +8566,7 @@ const (
 )
 
 // Additions to Hitdef should ideally also be done to GetHitVarSet and ModifyProjectile
-func (sc hitDef) runSub(c *Char, hd *HitDef, paramID byte, exp []BytecodeExp) {
+func (sc hitDef) runSub(c *Char, hd *HitDef, redirscale float32, paramID byte, exp []BytecodeExp) {
 	switch paramID {
 	case hitDef_attr:
 		hd.attr = evalAttr(exp, c, true)
@@ -8674,11 +8683,11 @@ func (sc hitDef) runSub(c *Char, hd *HitDef, paramID byte, exp []BytecodeExp) {
 	case hitDef_fall_damage:
 		hd.fall_damage = exp[0].evalI(c)
 	case hitDef_fall_xvelocity:
-		hd.fall_xvelocity = exp[0].evalF(c)
+		hd.fall_xvelocity = exp[0].evalF(c) * redirscale
 	case hitDef_fall_yvelocity:
-		hd.fall_yvelocity = exp[0].evalF(c)
+		hd.fall_yvelocity = exp[0].evalF(c) * redirscale
 	case hitDef_fall_zvelocity:
-		hd.fall_zvelocity = exp[0].evalF(c)
+		hd.fall_zvelocity = exp[0].evalF(c) * redirscale
 	case hitDef_fall_recover:
 		hd.fall_recover = exp[0].evalB(c)
 	case hitDef_fall_recovertime:
@@ -8694,9 +8703,9 @@ func (sc hitDef) runSub(c *Char, hd *HitDef, paramID byte, exp []BytecodeExp) {
 	case hitDef_guard_sparkangle:
 		hd.guard_sparkangle = exp[0].evalF(c)
 	case hitDef_sparkxy:
-		hd.sparkxy[0] = exp[0].evalF(c)
+		hd.sparkxy[0] = exp[0].evalF(c) * redirscale
 		if len(exp) > 1 {
-			hd.sparkxy[1] = exp[1].evalF(c)
+			hd.sparkxy[1] = exp[1].evalF(c) * redirscale
 		}
 	case hitDef_down_hittime:
 		hd.down_hittime = exp[0].evalI(c)
@@ -8705,27 +8714,27 @@ func (sc hitDef) runSub(c *Char, hd *HitDef, paramID byte, exp []BytecodeExp) {
 	case hitDef_p1getp2facing:
 		hd.p1getp2facing = exp[0].evalI(c)
 	case hitDef_mindist:
-		hd.mindist[0] = exp[0].evalF(c)
+		hd.mindist[0] = exp[0].evalF(c) * redirscale
 		if len(exp) > 1 {
-			hd.mindist[1] = exp[1].evalF(c)
+			hd.mindist[1] = exp[1].evalF(c) * redirscale
 			if len(exp) > 2 {
-				hd.mindist[2] = exp[2].evalF(c)
+				hd.mindist[2] = exp[2].evalF(c) * redirscale
 			}
 		}
 	case hitDef_maxdist:
-		hd.maxdist[0] = exp[0].evalF(c)
+		hd.maxdist[0] = exp[0].evalF(c) * redirscale
 		if len(exp) > 1 {
-			hd.maxdist[1] = exp[1].evalF(c)
+			hd.maxdist[1] = exp[1].evalF(c) * redirscale
 			if len(exp) > 2 {
-				hd.maxdist[2] = exp[2].evalF(c)
+				hd.maxdist[2] = exp[2].evalF(c) * redirscale
 			}
 		}
 	case hitDef_snap:
-		hd.snap[0] = exp[0].evalF(c)
+		hd.snap[0] = exp[0].evalF(c) * redirscale
 		if len(exp) > 1 {
-			hd.snap[1] = exp[1].evalF(c)
+			hd.snap[1] = exp[1].evalF(c) * redirscale
 			if len(exp) > 2 {
-				hd.snap[2] = exp[2].evalF(c)
+				hd.snap[2] = exp[2].evalF(c) * redirscale
 				// Ikemen reads snap as "x, y, z, time". Mugen 1.1 reads it as "x, y, time"
 				// Snap is rarely used with time, so no issues have appeared yet
 				if len(exp) > 3 {
@@ -8744,30 +8753,30 @@ func (sc hitDef) runSub(c *Char, hd *HitDef, paramID byte, exp []BytecodeExp) {
 	case hitDef_air_cornerpush_velmul:
 		hd.air_cornerpush_velmul = exp[0].evalF(c)
 	case hitDef_air_cornerpush_veloff:
-		hd.air_cornerpush_veloff = exp[0].evalF(c)
+		hd.air_cornerpush_veloff = exp[0].evalF(c) * redirscale
 	case hitDef_down_bounce:
 		hd.down_bounce = exp[0].evalB(c)
 	case hitDef_down_velocity:
-		hd.down_velocity[0] = exp[0].evalF(c)
+		hd.down_velocity[0] = scaleHitDefVelocity(exp[0].evalF(c), redirscale)
 		if len(exp) > 1 {
-			hd.down_velocity[1] = exp[1].evalF(c)
+			hd.down_velocity[1] = scaleHitDefVelocity(exp[1].evalF(c), redirscale)
 		}
 		if len(exp) > 2 {
-			hd.down_velocity[2] = exp[2].evalF(c)
+			hd.down_velocity[2] = scaleHitDefVelocity(exp[2].evalF(c), redirscale)
 		}
 	case hitDef_down_cornerpush_velmul:
 		hd.down_cornerpush_velmul = exp[0].evalF(c)
 	case hitDef_down_cornerpush_veloff:
-		hd.down_cornerpush_veloff = exp[0].evalF(c)
+		hd.down_cornerpush_veloff = exp[0].evalF(c) * redirscale
 	case hitDef_ground_hittime:
 		hd.ground_hittime = exp[0].evalI(c)
 	case hitDef_guard_hittime:
 		hd.guard_hittime = exp[0].evalI(c)
 	case hitDef_guard_dist_x:
 		var v1, v2 float32
-		v1 = exp[0].evalF(c)
+		v1 = exp[0].evalF(c) * redirscale
 		if len(exp) > 1 {
-			v2 = exp[1].evalF(c)
+			v2 = exp[1].evalF(c) * redirscale
 		}
 		// Mugen ignores these if they're negative, rather than clamping them
 		// Maybe that's what it does for all positive only parameters
@@ -8779,9 +8788,9 @@ func (sc hitDef) runSub(c *Char, hd *HitDef, paramID byte, exp []BytecodeExp) {
 		}
 	case hitDef_guard_dist_y:
 		var v1, v2 float32
-		v1 = exp[0].evalF(c)
+		v1 = exp[0].evalF(c) * redirscale
 		if len(exp) > 1 {
-			v2 = exp[1].evalF(c)
+			v2 = exp[1].evalF(c) * redirscale
 		}
 		if v1 >= 0 {
 			hd.guard_dist_y[0] = v1
@@ -8791,9 +8800,9 @@ func (sc hitDef) runSub(c *Char, hd *HitDef, paramID byte, exp []BytecodeExp) {
 		}
 	case hitDef_guard_dist_z:
 		var v1, v2 float32
-		v1 = exp[0].evalF(c)
+		v1 = exp[0].evalF(c) * redirscale
 		if len(exp) > 1 {
-			v2 = exp[1].evalF(c)
+			v2 = exp[1].evalF(c) * redirscale
 		}
 		if v1 >= 0 {
 			hd.guard_dist_z[0] = v1
@@ -8812,20 +8821,20 @@ func (sc hitDef) runSub(c *Char, hd *HitDef, paramID byte, exp []BytecodeExp) {
 			hd.guard_pausetime[1] = exp[1].evalI(c)
 		}
 	case hitDef_air_velocity:
-		hd.air_velocity[0] = exp[0].evalF(c)
+		hd.air_velocity[0] = scaleHitDefVelocity(exp[0].evalF(c), redirscale)
 		if len(exp) > 1 {
-			hd.air_velocity[1] = exp[1].evalF(c)
+			hd.air_velocity[1] = scaleHitDefVelocity(exp[1].evalF(c), redirscale)
 		}
 		if len(exp) > 2 {
-			hd.air_velocity[2] = exp[2].evalF(c)
+			hd.air_velocity[2] = scaleHitDefVelocity(exp[2].evalF(c), redirscale)
 		}
 	case hitDef_airguard_velocity:
-		hd.airguard_velocity[0] = exp[0].evalF(c)
+		hd.airguard_velocity[0] = scaleHitDefVelocity(exp[0].evalF(c), redirscale)
 		if len(exp) > 1 {
-			hd.airguard_velocity[1] = exp[1].evalF(c)
+			hd.airguard_velocity[1] = scaleHitDefVelocity(exp[1].evalF(c), redirscale)
 		}
 		if len(exp) > 2 {
-			hd.airguard_velocity[2] = exp[2].evalF(c)
+			hd.airguard_velocity[2] = scaleHitDefVelocity(exp[2].evalF(c), redirscale)
 		}
 	case hitDef_ground_slidetime:
 		hd.ground_slidetime = exp[0].evalI(c)
@@ -8836,37 +8845,37 @@ func (sc hitDef) runSub(c *Char, hd *HitDef, paramID byte, exp []BytecodeExp) {
 	case hitDef_airguard_ctrltime:
 		hd.airguard_ctrltime = exp[0].evalI(c)
 	case hitDef_ground_velocity_x:
-		hd.ground_velocity[0] = exp[0].evalF(c)
+		hd.ground_velocity[0] = scaleHitDefVelocity(exp[0].evalF(c), redirscale)
 	case hitDef_ground_velocity_y:
-		hd.ground_velocity[1] = exp[0].evalF(c)
+		hd.ground_velocity[1] = scaleHitDefVelocity(exp[0].evalF(c), redirscale)
 	case hitDef_ground_velocity_z:
-		hd.ground_velocity[2] = exp[0].evalF(c)
+		hd.ground_velocity[2] = scaleHitDefVelocity(exp[0].evalF(c), redirscale)
 	case hitDef_guard_velocity:
-		hd.guard_velocity[0] = exp[0].evalF(c)
+		hd.guard_velocity[0] = scaleHitDefVelocity(exp[0].evalF(c), redirscale)
 		if len(exp) > 1 {
-			hd.guard_velocity[1] = exp[1].evalF(c)
+			hd.guard_velocity[1] = scaleHitDefVelocity(exp[1].evalF(c), redirscale)
 		}
 		if len(exp) > 2 {
-			hd.guard_velocity[2] = exp[2].evalF(c)
+			hd.guard_velocity[2] = scaleHitDefVelocity(exp[2].evalF(c), redirscale)
 		}
 	case hitDef_ground_cornerpush_velmul:
 		hd.ground_cornerpush_velmul = exp[0].evalF(c)
 	case hitDef_ground_cornerpush_veloff:
-		hd.ground_cornerpush_veloff = exp[0].evalF(c)
+		hd.ground_cornerpush_veloff = exp[0].evalF(c) * redirscale
 	case hitDef_guard_cornerpush_velmul:
 		hd.guard_cornerpush_velmul = exp[0].evalF(c)
 	case hitDef_guard_cornerpush_veloff:
-		hd.guard_cornerpush_veloff = exp[0].evalF(c)
+		hd.guard_cornerpush_veloff = exp[0].evalF(c) * redirscale
 	case hitDef_airguard_cornerpush_velmul:
 		hd.airguard_cornerpush_velmul = exp[0].evalF(c)
 	case hitDef_airguard_cornerpush_veloff:
-		hd.airguard_cornerpush_veloff = exp[0].evalF(c)
+		hd.airguard_cornerpush_veloff = exp[0].evalF(c) * redirscale
 	case hitDef_xaccel:
-		hd.xaccel = exp[0].evalF(c)
+		hd.xaccel = exp[0].evalF(c) * redirscale
 	case hitDef_yaccel:
-		hd.yaccel = exp[0].evalF(c)
+		hd.yaccel = exp[0].evalF(c) * redirscale
 	case hitDef_zaccel:
-		hd.zaccel = exp[0].evalF(c)
+		hd.zaccel = exp[0].evalF(c) * redirscale
 	case hitDef_envshake_time:
 		hd.envshake_time = exp[0].evalI(c)
 	case hitDef_envshake_freq:
@@ -8874,7 +8883,7 @@ func (sc hitDef) runSub(c *Char, hd *HitDef, paramID byte, exp []BytecodeExp) {
 	case hitDef_envshake_phase:
 		hd.envshake_phase = exp[0].evalF(c)
 	case hitDef_envshake_ampl:
-		hd.envshake_ampl = exp[0].evalI(c)
+		hd.envshake_ampl = int32(float32(exp[0].evalI(c)) * redirscale)
 	case hitDef_envshake_mul:
 		hd.envshake_mul = exp[0].evalF(c)
 	case hitDef_envshake_dir:
@@ -8890,7 +8899,7 @@ func (sc hitDef) runSub(c *Char, hd *HitDef, paramID byte, exp []BytecodeExp) {
 	case hitDef_fall_envshake_phase:
 		hd.fall_envshake_phase = exp[0].evalF(c)
 	case hitDef_fall_envshake_ampl:
-		hd.fall_envshake_ampl = exp[0].evalI(c)
+		hd.fall_envshake_ampl = int32(float32(exp[0].evalI(c)) * redirscale)
 	case hitDef_fall_envshake_mul:
 		hd.fall_envshake_mul = exp[0].evalF(c)
 	case hitDef_fall_envshake_dir:
@@ -8922,9 +8931,9 @@ func (sc hitDef) runSub(c *Char, hd *HitDef, paramID byte, exp []BytecodeExp) {
 	case hitDef_down_recovertime:
 		hd.down_recovertime = exp[0].evalI(c)
 	case hitDef_attack_depth:
-		hd.attack_depth[0] = exp[0].evalF(c)
+		hd.attack_depth[0] = exp[0].evalF(c) * redirscale
 		if len(exp) > 1 {
-			hd.attack_depth[1] = exp[1].evalF(c)
+			hd.attack_depth[1] = exp[1].evalF(c) * redirscale
 		} else {
 			hd.attack_depth[1] = hd.attack_depth[0]
 		}
@@ -8964,6 +8973,8 @@ func (sc hitDef) Run(c *Char, _ []int32) bool {
 		return false
 	}
 
+	redirscale := c.localscl / crun.localscl
+
 	crun.hitdef.reset(crun, nil)
 
 	// Mugen 1.1 behavior if invertblend param is omitted
@@ -8975,7 +8986,7 @@ func (sc hitDef) Run(c *Char, _ []int32) bool {
 		if paramID == hitDef_redirectid {
 			return true // Already handled. Avoid runSub
 		}
-		sc.runSub(c, &crun.hitdef, paramID, exp)
+		sc.runSub(c, &crun.hitdef, redirscale, paramID, exp)
 		return true
 	})
 
@@ -9009,6 +9020,8 @@ func (sc reversalDef) Run(c *Char, _ []int32) bool {
 		return false
 	}
 
+	redirscale := c.localscl / crun.localscl
+
 	crun.hitdef.reset(crun, nil)
 
 	StateControllerBase(sc).run(c, func(paramID byte, exp []BytecodeExp) bool {
@@ -9022,7 +9035,7 @@ func (sc reversalDef) Run(c *Char, _ []int32) bool {
 		case reversalDef_redirectid:
 			return true // Already handled. Avoid runSub
 		default:
-			hitDef(sc).runSub(c, &crun.hitdef, paramID, exp)
+			hitDef(sc).runSub(c, &crun.hitdef, redirscale, paramID, exp)
 		}
 		return true
 	})
@@ -9180,7 +9193,7 @@ func (sc projectile) Run(c *Char, _ []int32) bool {
 			if len(exp) > 1 {
 				p.accel[1] = exp[1].evalF(c) * redirscale
 				if len(exp) > 2 {
-					p.accel[2] = exp[2].evalF(c)
+					p.accel[2] = exp[2].evalF(c) * redirscale
 				}
 			}
 		case projectile_projscale:
@@ -9332,7 +9345,7 @@ func (sc projectile) Run(c *Char, _ []int32) bool {
 		default:
 			switch {
 			case isHitDefParam(paramID):
-				hitDef(sc).runSub(c, &p.hitdef, paramID, exp)
+				hitDef(sc).runSub(c, &p.hitdef, redirscale, paramID, exp)
 			case isAfterImageParam(paramID):
 				if p.aimg == nil {
 					p.aimg = newAfterImage()
@@ -9382,6 +9395,8 @@ func (sc modifyHitDef) Run(c *Char, _ []int32) bool {
 		return false
 	}
 
+	redirscale := c.localscl / crun.localscl
+
 	// TODO: This might be too restrictive
 	if crun.hitdef.attr <= 0 || crun.hitdef.reversal_attr > 0 {
 		return false
@@ -9391,7 +9406,7 @@ func (sc modifyHitDef) Run(c *Char, _ []int32) bool {
 		if paramID == modifyHitDef_redirectid {
 			return true // Already handled. Avoid runSub
 		}
-		hitDef(sc).runSub(c, &crun.hitdef, paramID, exp)
+		hitDef(sc).runSub(c, &crun.hitdef, redirscale, paramID, exp)
 		return true
 	})
 	return false
@@ -9412,6 +9427,8 @@ func (sc modifyReversalDef) Run(c *Char, _ []int32) bool {
 		return false
 	}
 
+	redirscale := c.localscl / crun.localscl
+
 	// TODO: This might be too restrictive
 	if crun.hitdef.reversal_attr <= 0 {
 		return false
@@ -9428,7 +9445,7 @@ func (sc modifyReversalDef) Run(c *Char, _ []int32) bool {
 		case modifyReversalDef_redirectid:
 			return true // Already handled. Avoid default
 		default:
-			hitDef(sc).runSub(c, &crun.hitdef, paramID, exp)
+			hitDef(sc).runSub(c, &crun.hitdef, redirscale, paramID, exp)
 		}
 		return true
 	})
@@ -9449,6 +9466,8 @@ func (sc modifyProjectile) Run(c *Char, _ []int32) bool {
 		return false
 	}
 
+	// TODO: This is wrong if the char changed localcoord after creating the projectile
+	// Fixing it would need a separate scale for each projectile, so it's not worth it at the moment
 	redirscale := c.localscl / crun.localscl
 	shaderPN := crun.ss.sb.playerNo
 	mpid := int32(-1)
@@ -10080,17 +10099,17 @@ func (sc modifyProjectile) Run(c *Char, _ []int32) bool {
 				p.hitdef.fall_damage = v1
 			})
 		case hitDef_fall_xvelocity:
-			v1 := exp[0].evalF(c)
+			v1 := exp[0].evalF(c) * redirscale
 			modifiers = append(modifiers, func(p *Projectile) {
 				p.hitdef.fall_xvelocity = v1
 			})
 		case hitDef_fall_yvelocity:
-			v1 := exp[0].evalF(c)
+			v1 := exp[0].evalF(c) * redirscale
 			modifiers = append(modifiers, func(p *Projectile) {
 				p.hitdef.fall_yvelocity = v1
 			})
 		case hitDef_fall_zvelocity:
-			v1 := exp[0].evalF(c)
+			v1 := exp[0].evalF(c) * redirscale
 			modifiers = append(modifiers, func(p *Projectile) {
 				p.hitdef.fall_zvelocity = v1
 			})
@@ -10138,9 +10157,9 @@ func (sc modifyProjectile) Run(c *Char, _ []int32) bool {
 			})
 		case hitDef_sparkxy:
 			var v1, v2 float32
-			v1 = exp[0].evalF(c)
+			v1 = exp[0].evalF(c) * redirscale
 			if len(exp) > 1 {
-				v2 = exp[1].evalF(c)
+				v2 = exp[1].evalF(c) * redirscale
 			}
 			modifiers = append(modifiers, func(p *Projectile) {
 				p.hitdef.sparkxy[0] = v1
@@ -10156,11 +10175,11 @@ func (sc modifyProjectile) Run(c *Char, _ []int32) bool {
 		//case hitDef_p1getp2facing: // Doesn't work for projectiles
 		case hitDef_mindist:
 			var v1, v2, v3 float32
-			v1 = exp[0].evalF(c)
+			v1 = exp[0].evalF(c) * redirscale
 			if len(exp) > 1 {
-				v2 = exp[1].evalF(c)
+				v2 = exp[1].evalF(c) * redirscale
 				if len(exp) > 2 {
-					v3 = exp[2].evalF(c)
+					v3 = exp[2].evalF(c) * redirscale
 				}
 			}
 			modifiers = append(modifiers, func(p *Projectile) {
@@ -10170,11 +10189,11 @@ func (sc modifyProjectile) Run(c *Char, _ []int32) bool {
 			})
 		case hitDef_maxdist:
 			var v1, v2, v3 float32
-			v1 = exp[0].evalF(c)
+			v1 = exp[0].evalF(c) * redirscale
 			if len(exp) > 1 {
-				v2 = exp[1].evalF(c)
+				v2 = exp[1].evalF(c) * redirscale
 				if len(exp) > 2 {
-					v3 = exp[2].evalF(c)
+					v3 = exp[2].evalF(c) * redirscale
 				}
 			}
 			modifiers = append(modifiers, func(p *Projectile) {
@@ -10185,11 +10204,11 @@ func (sc modifyProjectile) Run(c *Char, _ []int32) bool {
 		case hitDef_snap:
 			var v1, v2, v3 float32
 			var v4 int32
-			v1 = exp[0].evalF(c)
+			v1 = exp[0].evalF(c) * redirscale
 			if len(exp) > 1 {
-				v2 = exp[1].evalF(c)
+				v2 = exp[1].evalF(c) * redirscale
 				if len(exp) > 2 {
-					v3 = exp[2].evalF(c)
+					v3 = exp[2].evalF(c) * redirscale
 					if len(exp) > 3 {
 						v4 = exp[3].evalI(c)
 					}
@@ -10230,11 +10249,11 @@ func (sc modifyProjectile) Run(c *Char, _ []int32) bool {
 			})
 		case hitDef_down_velocity:
 			var v1, v2, v3 float32
-			v1 = exp[0].evalF(c)
+			v1 = scaleHitDefVelocity(exp[0].evalF(c), redirscale)
 			if len(exp) > 1 {
-				v2 = exp[1].evalF(c)
+				v2 = scaleHitDefVelocity(exp[1].evalF(c), redirscale)
 				if len(exp) > 2 {
-					v3 = exp[2].evalF(c)
+					v3 = scaleHitDefVelocity(exp[2].evalF(c), redirscale)
 				}
 			}
 			modifiers = append(modifiers, func(p *Projectile) {
@@ -10256,9 +10275,9 @@ func (sc modifyProjectile) Run(c *Char, _ []int32) bool {
 			})
 		case hitDef_guard_dist_x:
 			var v1, v2 float32
-			v1 = exp[0].evalF(c)
+			v1 = exp[0].evalF(c) * redirscale
 			if len(exp) > 1 {
-				v2 = exp[1].evalF(c)
+				v2 = exp[1].evalF(c) * redirscale
 			}
 			modifiers = append(modifiers, func(p *Projectile) {
 				if v1 >= 0 {
@@ -10270,9 +10289,9 @@ func (sc modifyProjectile) Run(c *Char, _ []int32) bool {
 			})
 		case hitDef_guard_dist_y:
 			var v1, v2 float32
-			v1 = exp[0].evalF(c)
+			v1 = exp[0].evalF(c) * redirscale
 			if len(exp) > 1 {
-				v2 = exp[1].evalF(c)
+				v2 = exp[1].evalF(c) * redirscale
 			}
 			modifiers = append(modifiers, func(p *Projectile) {
 				if v1 >= 0 {
@@ -10284,9 +10303,9 @@ func (sc modifyProjectile) Run(c *Char, _ []int32) bool {
 			})
 		case hitDef_guard_dist_z:
 			var v1, v2 float32
-			v1 = exp[0].evalF(c)
+			v1 = exp[0].evalF(c) * redirscale
 			if len(exp) > 1 {
-				v2 = exp[1].evalF(c)
+				v2 = exp[1].evalF(c) * redirscale
 			}
 			modifiers = append(modifiers, func(p *Projectile) {
 				if v1 >= 0 {
@@ -10318,11 +10337,11 @@ func (sc modifyProjectile) Run(c *Char, _ []int32) bool {
 			})
 		case hitDef_air_velocity:
 			var v1, v2, v3 float32
-			v1 = exp[0].evalF(c)
+			v1 = scaleHitDefVelocity(exp[0].evalF(c), redirscale)
 			if len(exp) > 1 {
-				v2 = exp[1].evalF(c)
+				v2 = scaleHitDefVelocity(exp[1].evalF(c), redirscale)
 				if len(exp) > 2 {
-					v3 = exp[2].evalF(c)
+					v3 = scaleHitDefVelocity(exp[2].evalF(c), redirscale)
 				}
 			}
 			modifiers = append(modifiers, func(p *Projectile) {
@@ -10332,11 +10351,11 @@ func (sc modifyProjectile) Run(c *Char, _ []int32) bool {
 			})
 		case hitDef_airguard_velocity:
 			var v1, v2, v3 float32
-			v1 = exp[0].evalF(c)
+			v1 = scaleHitDefVelocity(exp[0].evalF(c), redirscale)
 			if len(exp) > 1 {
-				v2 = exp[1].evalF(c)
+				v2 = scaleHitDefVelocity(exp[1].evalF(c), redirscale)
 				if len(exp) > 2 {
-					v3 = exp[2].evalF(c)
+					v3 = scaleHitDefVelocity(exp[2].evalF(c), redirscale)
 				}
 			}
 			modifiers = append(modifiers, func(p *Projectile) {
@@ -10365,27 +10384,27 @@ func (sc modifyProjectile) Run(c *Char, _ []int32) bool {
 				p.hitdef.airguard_ctrltime = v1
 			})
 		case hitDef_ground_velocity_x:
-			v1 := exp[0].evalF(c)
+			v1 := scaleHitDefVelocity(exp[0].evalF(c), redirscale)
 			modifiers = append(modifiers, func(p *Projectile) {
 				p.hitdef.ground_velocity[0] = v1
 			})
 		case hitDef_ground_velocity_y:
-			v1 := exp[0].evalF(c)
+			v1 := scaleHitDefVelocity(exp[0].evalF(c), redirscale)
 			modifiers = append(modifiers, func(p *Projectile) {
 				p.hitdef.ground_velocity[1] = v1
 			})
 		case hitDef_ground_velocity_z:
-			v1 := exp[0].evalF(c)
+			v1 := scaleHitDefVelocity(exp[0].evalF(c), redirscale)
 			modifiers = append(modifiers, func(p *Projectile) {
 				p.hitdef.ground_velocity[2] = v1
 			})
 		case hitDef_guard_velocity:
 			var v1, v2, v3 float32
-			v1 = exp[0].evalF(c)
+			v1 = scaleHitDefVelocity(exp[0].evalF(c), redirscale)
 			if len(exp) > 1 {
-				v2 = exp[1].evalF(c)
+				v2 = scaleHitDefVelocity(exp[1].evalF(c), redirscale)
 				if len(exp) > 2 {
-					v3 = exp[2].evalF(c)
+					v3 = scaleHitDefVelocity(exp[2].evalF(c), redirscale)
 				}
 			}
 			modifiers = append(modifiers, func(p *Projectile) {
@@ -10400,17 +10419,17 @@ func (sc modifyProjectile) Run(c *Char, _ []int32) bool {
 		//case hitDef_airguard_cornerpush_veloff:
 		//	p.hitdef.airguard_cornerpush_veloff = exp[0].evalF(c)
 		case hitDef_xaccel:
-			v1 := exp[0].evalF(c)
+			v1 := exp[0].evalF(c) * redirscale
 			modifiers = append(modifiers, func(p *Projectile) {
 				p.hitdef.xaccel = v1
 			})
 		case hitDef_yaccel:
-			v1 := exp[0].evalF(c)
+			v1 := exp[0].evalF(c) * redirscale
 			modifiers = append(modifiers, func(p *Projectile) {
 				p.hitdef.yaccel = v1
 			})
 		case hitDef_zaccel:
-			v1 := exp[0].evalF(c)
+			v1 := exp[0].evalF(c) * redirscale
 			modifiers = append(modifiers, func(p *Projectile) {
 				p.hitdef.zaccel = v1
 			})
@@ -10430,7 +10449,7 @@ func (sc modifyProjectile) Run(c *Char, _ []int32) bool {
 				p.hitdef.envshake_phase = v1
 			})
 		case hitDef_envshake_ampl:
-			v1 := exp[0].evalI(c)
+			v1 := int32(float32(exp[0].evalI(c)) * redirscale)
 			modifiers = append(modifiers, func(p *Projectile) {
 				p.hitdef.envshake_ampl = v1
 			})
@@ -10470,7 +10489,7 @@ func (sc modifyProjectile) Run(c *Char, _ []int32) bool {
 				p.hitdef.fall_envshake_phase = v1
 			})
 		case hitDef_fall_envshake_ampl:
-			v1 := exp[0].evalI(c)
+			v1 := int32(float32(exp[0].evalI(c)) * redirscale)
 			modifiers = append(modifiers, func(p *Projectile) {
 				p.hitdef.fall_envshake_ampl = v1
 			})
@@ -10545,10 +10564,12 @@ func (sc modifyProjectile) Run(c *Char, _ []int32) bool {
 				p.hitdef.down_recovertime = v1
 			})
 		case hitDef_attack_depth:
+			// TODO: HitDef copies the first value when the second is missing, but here its set to 0
+			// Pick one method to handle undefined values and stick with it everywhere
 			var v1, v2 float32
-			v1 = exp[0].evalF(c)
+			v1 = exp[0].evalF(c) * redirscale
 			if len(exp) > 1 {
-				v2 = exp[1].evalF(c)
+				v2 = exp[1].evalF(c) * redirscale
 			}
 			modifiers = append(modifiers, func(p *Projectile) {
 				p.hitdef.attack_depth[0] = v1
@@ -11695,6 +11716,7 @@ func (sc superPause) Run(c *Char, _ []int32) bool {
 	})
 
 	// Add super FX
+	// This spawns on the char running the code even with RedirectID, so the position doesn't need redirscale
 	if fx_anim >= 0 {
 		if e, i := c.spawnExplod(); e != nil {
 			e.animNo = fx_anim
@@ -11963,6 +11985,8 @@ func (sc angleDraw) Run(c *Char, _ []int32) bool {
 		return false
 	}
 
+	redirscale := c.localscl / crun.localscl
+
 	StateControllerBase(sc).run(c, func(paramID byte, exp []BytecodeExp) bool {
 		switch paramID {
 		case angleDraw_value:
@@ -11977,9 +12001,9 @@ func (sc angleDraw) Run(c *Char, _ []int32) bool {
 				crun.angleDrawScale[1] *= exp[1].evalF(c)
 			}
 		case angleDraw_pivot:
-			crun.angleDrawPivot[0] = exp[0].evalF(c)
+			crun.angleDrawPivot[0] = exp[0].evalF(c) * redirscale
 			if len(exp) > 1 {
-				crun.angleDrawPivot[1] = exp[1].evalF(c)
+				crun.angleDrawPivot[1] = exp[1].evalF(c) * redirscale
 			}
 		}
 		return true
@@ -12207,6 +12231,8 @@ func (sc makeDust) Run(c *Char, _ []int32) bool {
 		return false
 	}
 
+	redirscale := c.localscl / crun.localscl
+
 	spacing := int(3) // Default spacing is 3
 
 	// Collect parameters first
@@ -12219,21 +12245,21 @@ func (sc makeDust) Run(c *Char, _ []int32) bool {
 		case makeDust_spacing:
 			spacing = int(exp[0].evalI(c))
 		case makeDust_pos:
-			p1x = exp[0].evalF(c)
+			p1x = exp[0].evalF(c) * redirscale
 			if len(exp) > 1 {
-				p1y = exp[1].evalF(c)
+				p1y = exp[1].evalF(c) * redirscale
 			}
 			if len(exp) > 2 {
-				p1z = exp[2].evalF(c)
+				p1z = exp[2].evalF(c) * redirscale
 			}
 		case makeDust_pos2:
 			p2Set = true
-			p2x = exp[0].evalF(c)
+			p2x = exp[0].evalF(c) * redirscale
 			if len(exp) > 1 {
-				p2y = exp[1].evalF(c)
+				p2y = exp[1].evalF(c) * redirscale
 			}
 			if len(exp) > 2 {
-				p2z = exp[2].evalF(c)
+				p2z = exp[2].evalF(c) * redirscale
 			}
 		}
 		return true
@@ -12406,7 +12432,7 @@ func (sc fallEnvShake) Run(c *Char, _ []int32) bool {
 					time:   crun.ghv.fall_envshake_time,
 					freq:   crun.ghv.fall_envshake_freq,
 					phase:  crun.ghv.fall_envshake_phase,
-					ampl:   float32(crun.ghv.fall_envshake_ampl) * c.localscl,
+					ampl:   float32(crun.ghv.fall_envshake_ampl) * crun.localscl,
 					mul:    crun.ghv.fall_envshake_mul,
 					dir:    crun.ghv.fall_envshake_dir,
 					diradd: crun.ghv.fall_envshake_diradd,
@@ -12627,8 +12653,11 @@ func (sc sndPan) Run(c *Char, _ []int32) bool {
 		return false
 	}
 
-	sourceID, ls := crun.id, crun.localscl
+	// Not crun here, because pan is a distance in the localcoord of the char running the code
+	panlocalscl := c.localscl
+	sourceID := crun.id
 	ch, pan := int32(-1), float32(0)
+
 	StateControllerBase(sc).run(c, func(paramID byte, exp []BytecodeExp) bool {
 		switch paramID {
 		case sndPan_channel:
@@ -12637,7 +12666,7 @@ func (sc sndPan) Run(c *Char, _ []int32) bool {
 			pan = exp[0].evalF(c)
 		case sndPan_abspan:
 			pan = exp[0].evalF(c)
-			sourceID, ls = -1, 1
+			sourceID, panlocalscl = -1, 1
 		}
 		return true
 	})
@@ -12645,7 +12674,7 @@ func (sc sndPan) Run(c *Char, _ []int32) bool {
 	// Negative channel pans all channels, as usual
 	// This doesn't work in Mugen, where negative channels are just rejected
 	for _, s := range crun.getOwnChannels(ch) {
-		s.SetPan(pan, ls, sourceID)
+		s.SetPan(pan, panlocalscl, sourceID)
 	}
 
 	return false
@@ -13386,6 +13415,7 @@ func (sc customBoundSet) Run(c *Char, _ []int32) bool {
 		return false
 	}
 
+	// These use world coordinates, so they don't need redirscale
 	var left, right, ztop, zbottom float32
 	var leftSet, rightSet, ztopSet, zbottomSet bool
 	cameraBound := true
@@ -14968,7 +14998,7 @@ func (sc modifySnd) Run(c *Char, _ []int32) bool {
 	}
 
 	sourceID := crun.id
-	ls := crun.localscl
+	panlocalscl := c.localscl // Not crun here
 	var ch, pri int32 = -1, 0
 	var stopgh, stopcs int32 = -1, -1 // Undefined bools
 	var vo, fr float32 = 100, 1.0
@@ -14985,7 +15015,7 @@ func (sc modifySnd) Run(c *Char, _ []int32) bool {
 			panSet = true
 		case modifySnd_abspan:
 			sourceID = -1
-			ls = 1
+			panlocalscl = 1
 			p = exp[0].evalF(c)
 			panSet = true
 		case modifySnd_volume:
@@ -15074,7 +15104,7 @@ func (sc modifySnd) Run(c *Char, _ []int32) bool {
 			}
 		}
 		if panSet {
-			snd.SetPan(p, ls, sourceID)
+			snd.SetPan(p, panlocalscl, sourceID)
 		}
 		if vo != snd.sfx.volume {
 			snd.SetVolume(vo)
@@ -15935,10 +15965,12 @@ const (
 
 // The createPlatform bytecode function.
 func (sc createPlatform) Run(c *Char, _ []int32) bool {
-	crun := getRedirectedChar(c, StateControllerBase(sc), removetext_redirectid, "CreatePlatform")
+	crun := getRedirectedChar(c, StateControllerBase(sc), createPlatform_redirectid, "CreatePlatform")
 	if crun == nil {
 		return false
 	}
+
+	// Missing redirscale, but this sctrl is essentially a dummy
 
 	var customOffset = false
 	var plat = Platform{
