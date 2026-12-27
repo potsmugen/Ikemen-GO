@@ -7164,6 +7164,70 @@ func (c *Char) shouldFaceP2() bool {
 	return false
 }
 
+// Change the local scale and convert the values that depend on it
+func (c *Char) changeLocalScale(newLs float32) {
+	if c.localscl == newLs {
+		return
+	}
+
+	lsRatio := c.localscl / newLs
+	c.pos[0] *= lsRatio
+	c.pos[1] *= lsRatio
+	c.pos[2] *= lsRatio
+	c.oldPos = c.pos
+	c.interPos = c.pos
+
+	c.vel[0] *= lsRatio
+	c.vel[1] *= lsRatio
+	c.vel[2] *= lsRatio
+
+	c.ghv.xvel *= lsRatio
+	c.ghv.yvel *= lsRatio
+	c.ghv.zvel *= lsRatio
+	c.ghv.fall_xvelocity *= lsRatio
+	c.ghv.fall_yvelocity *= lsRatio
+	c.ghv.fall_zvelocity *= lsRatio
+	c.ghv.xaccel *= lsRatio
+	c.ghv.yaccel *= lsRatio
+	c.ghv.zaccel *= lsRatio
+
+	c.widthPlayer[0] *= lsRatio
+	c.widthPlayer[1] *= lsRatio
+	c.heightPlayer[0] *= lsRatio
+	c.heightPlayer[1] *= lsRatio
+	c.depthPlayer[0] *= lsRatio
+	c.depthPlayer[1] *= lsRatio
+
+	// TODO: Maybe Clsn overrides and transforms could just carry their own coordinate space info
+	for _, group := range c.clsnOverrides {
+		for i := range group {
+			for j := range group[i].rect {
+				group[i].rect[j] *= lsRatio
+			}
+		}
+	}
+	for _, group := range c.clsnTransforms {
+		for i := range group {
+			group[i].pivot[0] *= lsRatio
+			group[i].pivot[1] *= lsRatio
+		}
+	}
+
+	c.widthEdge[0] *= lsRatio
+	c.widthEdge[1] *= lsRatio
+	c.depthEdge[0] *= lsRatio
+	c.depthEdge[1] *= lsRatio
+
+	c.bindTo.pos[0] *= lsRatio
+	c.bindTo.pos[1] *= lsRatio
+	c.bindTo.pos[2] *= lsRatio
+
+	// TODO: The active HitDef's distances and velocities are not converted here
+	// This only matters if the HitDef persists into the new state, so no issues have arisen yet
+
+	c.localscl = newLs
+}
+
 func (c *Char) stateChange1(no int32, pn int) bool {
 	if sys.changeStateNest >= MaxLoop {
 		sys.appendToConsole(c.warn() + fmt.Sprintf("state machine stuck in loop (stopped after %v loops): %v -> %v -> %v", sys.changeStateNest, c.ss.prevno, c.ss.no, no))
@@ -7177,61 +7241,7 @@ func (c *Char) stateChange1(no int32, pn int) bool {
 
 	// Local scale updates
 	// If the new state uses a different localcoord, some values need to be updated in the same frame
-	if newLs := sys.chars[pn][0].baselocalscl; c.localscl != newLs {
-		lsRatio := c.localscl / newLs
-		c.pos[0] *= lsRatio
-		c.pos[1] *= lsRatio
-		c.pos[2] *= lsRatio
-		c.oldPos = c.pos
-		c.interPos = c.pos
-
-		c.vel[0] *= lsRatio
-		c.vel[1] *= lsRatio
-		c.vel[2] *= lsRatio
-
-		c.ghv.xvel *= lsRatio
-		c.ghv.yvel *= lsRatio
-		c.ghv.zvel *= lsRatio
-		c.ghv.fall_xvelocity *= lsRatio
-		c.ghv.fall_yvelocity *= lsRatio
-		c.ghv.fall_zvelocity *= lsRatio
-		c.ghv.xaccel *= lsRatio
-		c.ghv.yaccel *= lsRatio
-		c.ghv.zaccel *= lsRatio
-
-		c.widthPlayer[0] *= lsRatio
-		c.widthPlayer[1] *= lsRatio
-		c.heightPlayer[0] *= lsRatio
-		c.heightPlayer[1] *= lsRatio
-		c.depthPlayer[0] *= lsRatio
-		c.depthPlayer[1] *= lsRatio
-
-		// TODO: Maybe Clsn overrides and transforms could just carry their own coordinate space info
-		for _, group := range c.clsnOverrides {
-			for i := range group {
-				for j := range group[i].rect {
-					group[i].rect[j] *= lsRatio
-				}
-			}
-		}
-		for _, group := range c.clsnTransforms {
-			for i := range group {
-				group[i].pivot[0] *= lsRatio
-				group[i].pivot[1] *= lsRatio
-			}
-		}
-
-		c.widthEdge[0] *= lsRatio
-		c.widthEdge[1] *= lsRatio
-		c.depthEdge[0] *= lsRatio
-		c.depthEdge[1] *= lsRatio
-
-		c.bindTo.pos[0] *= lsRatio
-		c.bindTo.pos[1] *= lsRatio
-		c.bindTo.pos[2] *= lsRatio
-
-		c.localscl = newLs
-	}
+	c.changeLocalScale(sys.chars[pn][0].baselocalscl)
 
 	// Check if player is trying to change to a negative state.
 	if no < 0 {
@@ -10950,6 +10960,8 @@ func (c *Char) exitTarget() {
 	}
 }
 
+// TODO: Like in Mugen, the draw.offset constant is not converted in custom states, so it is wrong if the localcoords differ
+// GameMakeAnim and MakeDust subtract the same constant, so all of them would have to change together
 func (c *Char) offsetX() float32 {
 	return float32(c.size.draw.offset[0])*c.facing + c.offset[0]/c.localscl
 }
