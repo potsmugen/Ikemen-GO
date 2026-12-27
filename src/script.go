@@ -6983,7 +6983,7 @@ func triggerFunctions(l *lua.LState) {
 				}
 			case "size":
 				clsn := sys.debugWC.getClsnLocal(3)
-				if clsn != nil && len(clsn) > 0 {
+				if clsn != nil && idx >= 0 && idx < len(clsn) {
 					v = lua.LNumber(clsn[idx].rect[offset])
 				}
 			}
