@@ -750,39 +750,25 @@ func (c *CharCompiler) number(token string) BytecodeValue {
 	return BytecodeValue{VT_Int, f}
 }
 
-func (c *CharCompiler) attr(text string, hitdef bool) (int32, error) {
+func (c *CharCompiler) attr(text string) (int32, error) {
 	// Compile-time literals follow the parser's CNS/ZSS error-tolerance settings
 	strict := c.zssMode || !sys.ignoreMostErrors
-	return attrMask(text, hitdef, strict, func(message string) {
+	return attrMask(text, strict, func(message string) {
 		sys.appendToConsole(c.charWarn() + message)
 	})
 }
 
-func attrMask(text string, hitdef, strict bool, warn func(string)) (int32, error) {
+func attrMask(text string, strict bool, warn func(string)) (int32, error) {
 	flg := int32(0)
 	att := SplitAndTrim(text, ",")
 	for _, a := range att[0] {
 		switch a {
 		case 'S', 's':
-			// For HitDefs only one state type flag is accepted (last one wins)
-			// TODO: Mugen doesn't seem to do this. Ikemen also probably doesn't need this strictness at all
-			if hitdef {
-				flg = int32(ST_S)
-			} else {
-				flg |= int32(ST_S)
-			}
+			flg |= int32(ST_S)
 		case 'C', 'c':
-			if hitdef {
-				flg = int32(ST_C)
-			} else {
-				flg |= int32(ST_C)
-			}
+			flg |= int32(ST_C)
 		case 'A', 'a':
-			if hitdef {
-				flg = int32(ST_A)
-			} else {
-				flg |= int32(ST_A)
-			}
+			flg |= int32(ST_A)
 		default:
 			if !strict && a < 128 && (a < 'A' || a > 'Z') &&
 				(a < 'a' || a > 'z') {
@@ -791,7 +777,6 @@ func attrMask(text string, hitdef, strict bool, warn func(string)) (int32, error
 			return 0, Error("Invalid attr value: " + string(a))
 		}
 	}
-	//hitdefflg := flg
 	for _, a := range att[1:] {
 		l := len(a)
 		if !strict && l >= 2 {
@@ -830,9 +815,6 @@ func attrMask(text string, hitdef, strict bool, warn func(string)) (int32, error
 			flg |= int32(AT_HA | AT_HT | AT_HP)
 		default:
 			if !strict {
-				//if hitdef {
-				//	flg = hitdefflg
-				//}
 				if warn != nil {
 					warn("Invalid attr value: " + a)
 				}
@@ -840,16 +822,10 @@ func attrMask(text string, hitdef, strict bool, warn func(string)) (int32, error
 			}
 			return 0, Error("Invalid attr value: " + a)
 		}
-		//if i == 0 {
-		//	hitdefflg = flg
-		//}
 		if l > 2 {
 			break
 		}
 	}
-	//if hitdef {
-	//	flg = hitdefflg
-	//}
 	return flg, nil
 }
 

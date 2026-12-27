@@ -181,7 +181,7 @@ func evalHitFlag(exp []BytecodeExp, c *Char) int32 {
 	return hitFlagMask(v.ToS())
 }
 
-func evalAttr(exp []BytecodeExp, c *Char, hitdef bool) int32 {
+func evalAttr(exp []BytecodeExp, c *Char) int32 {
 	// Legacy attr flags are a single expression
 	if len(exp) < 2 {
 		return exp[0].evalI(c)
@@ -193,7 +193,7 @@ func evalAttr(exp []BytecodeExp, c *Char, hitdef bool) int32 {
 		return 0
 	}
 	// Runtime expression results are always validated strictly
-	mask, err := attrMask(v.ToS(), hitdef, true, nil)
+	mask, err := attrMask(v.ToS(), true, nil)
 	if err != nil {
 		sys.appendToConsole(c.warn() + err.Error())
 		return 0
@@ -206,7 +206,7 @@ func evalTriggerAttr(c *Char, v BytecodeValue) int32 {
 	if v.vtype != VT_String {
 		return 0
 	}
-	attr, err := attrMask(v.ToS(), false, true, nil)
+	attr, err := attrMask(v.ToS(), true, nil)
 	if err != nil {
 		sys.appendToConsole(c.warn() + err.Error())
 		return 0
@@ -5858,7 +5858,7 @@ func (sc hitBy) runSub(c *Char, crun *Char, not bool) {
 		case hitBy_slot:
 			slot = int(Max(0, exp[0].evalI(c)))
 		case hitBy_attr:
-			attr = evalAttr(exp, c, false)
+			attr = evalAttr(exp, c)
 		case hitBy_playerno:
 			pno = int(exp[0].evalI(c))
 		case hitBy_playerid:
@@ -8569,7 +8569,7 @@ const (
 func (sc hitDef) runSub(c *Char, hd *HitDef, redirscale float32, paramID byte, exp []BytecodeExp) {
 	switch paramID {
 	case hitDef_attr:
-		hd.attr = evalAttr(exp, c, true)
+		hd.attr = evalAttr(exp, c)
 	case hitDef_guardflag:
 		hd.guardflag = evalHitFlag(exp, c)
 	case hitDef_hitflag:
@@ -9027,7 +9027,7 @@ func (sc reversalDef) Run(c *Char, _ []int32) bool {
 	StateControllerBase(sc).run(c, func(paramID byte, exp []BytecodeExp) bool {
 		switch paramID {
 		case reversalDef_reversal_attr:
-			crun.hitdef.reversal_attr = evalAttr(exp, c, false)
+			crun.hitdef.reversal_attr = evalAttr(exp, c)
 		case reversalDef_reversal_guardflag:
 			crun.hitdef.reversal_guardflag = evalHitFlag(exp, c)
 		case reversalDef_reversal_guardflag_not:
@@ -9437,7 +9437,7 @@ func (sc modifyReversalDef) Run(c *Char, _ []int32) bool {
 	StateControllerBase(sc).run(c, func(paramID byte, exp []BytecodeExp) bool {
 		switch paramID {
 		case modifyReversalDef_reversal_attr:
-			crun.hitdef.reversal_attr = evalAttr(exp, c, false)
+			crun.hitdef.reversal_attr = evalAttr(exp, c)
 		case modifyReversalDef_reversal_guardflag:
 			crun.hitdef.reversal_guardflag = evalHitFlag(exp, c)
 		case modifyReversalDef_reversal_guardflag_not:
@@ -9861,7 +9861,7 @@ func (sc modifyProjectile) Run(c *Char, _ []int32) bool {
 				p.customShader.afterimage = v1
 			})
 		case hitDef_attr:
-			v1 := evalAttr(exp, c, true)
+			v1 := evalAttr(exp, c)
 			modifiers = append(modifiers, func(p *Projectile) {
 				p.hitdef.attr = v1
 			})
@@ -11542,7 +11542,7 @@ func (sc hitOverride) Run(c *Char, _ []int32) bool {
 	StateControllerBase(sc).run(c, func(paramID byte, exp []BytecodeExp) bool {
 		switch paramID {
 		case hitOverride_attr:
-			at = evalAttr(exp, c, false)
+			at = evalAttr(exp, c)
 		case hitOverride_slot:
 			sl = Max(0, exp[0].evalI(c))
 			if sl > 7 {
@@ -16836,7 +16836,7 @@ func (sc getHitVarSet) Run(c *Char, _ []int32) bool {
 		case getHitVarSet_animtype:
 			crun.ghv.animtype = Reaction(exp[0].evalI(c))
 		case getHitVarSet_attr:
-			crun.ghv.attr = evalAttr(exp, c, false)
+			crun.ghv.attr = evalAttr(exp, c)
 		case getHitVarSet_chainid:
 			crun.ghv.hitid = exp[0].evalI(c)
 		case getHitVarSet_crouch_friction:

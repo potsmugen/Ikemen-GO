@@ -11518,6 +11518,9 @@ func (c *Char) checkHitBySlot(hb HitBy, getterno int, getterid, ghdattr, attrsca
 
 	// For NotHitBy the hit is allowed only if no defined parameter matches
 	if hb.not {
+		// Like in Mugen, SCA letters mirror HitBy, so "NotHitBy = S" works like "HitBy = CA"
+		// An attack with several letters can still hit if any of them isn't blocked
+		scaMatch = attrsca&^hb.flag&int32(ST_MASK) == 0
 		anyMatch := (attrCheck && (scaMatch || atkMatch)) || (pnoCheck && pnoMatch) || (pidCheck && pidMatch)
 		return !anyMatch
 	}
