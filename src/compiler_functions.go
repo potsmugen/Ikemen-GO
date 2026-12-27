@@ -18,7 +18,7 @@ func (c *CharCompiler) hitBySub(is IniSection, sc *StateControllerBase, sctrlNam
 	// New syntax with attr and slots
 	if err = c.stateParam(is, "attr", false, func(data string) error {
 		any, new = true, true
-		return c.parseAttrExpression(sc, hitBy_attr, data, false)
+		return c.parseAttrExpression(sc, hitBy_attr, data)
 	}); err != nil {
 		return err
 	}
@@ -75,7 +75,7 @@ func (c *CharCompiler) hitBySub(is IniSection, sc *StateControllerBase, sctrlNam
 	if err = c.stateParam(is, "value", false, func(data string) error {
 		any, old = true, true
 		sc.add(hitBy_slot, sc.iToExp(0))
-		return c.parseAttrExpression(sc, hitBy_attr, data, false)
+		return c.parseAttrExpression(sc, hitBy_attr, data)
 	}); err != nil {
 		return err
 	}
@@ -83,7 +83,7 @@ func (c *CharCompiler) hitBySub(is IniSection, sc *StateControllerBase, sctrlNam
 		if err = c.stateParam(is, "value2", false, func(data string) error {
 			any, old = true, true
 			sc.add(hitBy_slot, sc.iToExp(1))
-			return c.parseAttrExpression(sc, hitBy_attr, data, false)
+			return c.parseAttrExpression(sc, hitBy_attr, data)
 		}); err != nil {
 			return err
 		}
@@ -1774,9 +1774,9 @@ func (c *CharCompiler) afterImageTime(is IniSection, sc *StateControllerBase) (S
 	return *ret, err
 }
 
-func (c *CharCompiler) parseAttrExpression(sc *StateControllerBase, id byte, data string, hitdef bool) error {
+func (c *CharCompiler) parseAttrExpression(sc *StateControllerBase, id byte, data string) error {
 	// Parse literals strictly first, before trying to compile the value as a string expression
-	if attr, err := attrMask(data, hitdef, true, nil); err == nil {
+	if attr, err := attrMask(data, true, nil); err == nil {
 		sc.add(id, sc.iToExp(attr))
 		return nil
 	}
@@ -1784,7 +1784,7 @@ func (c *CharCompiler) parseAttrExpression(sc *StateControllerBase, id byte, dat
 	cc := *c
 	be, err := cc.fullExpression(&rest, VT_String)
 	if err != nil {
-		attr, parseErr := c.attr(data, hitdef)
+		attr, parseErr := c.attr(data)
 		if parseErr != nil {
 			return parseErr
 		}
@@ -1897,7 +1897,7 @@ func (c *CharCompiler) paramHitVelocity(is IniSection, sc *StateControllerBase, 
 
 func (c *CharCompiler) hitDefSub(is IniSection, sc *StateControllerBase) error {
 	if err := c.stateParam(is, "attr", false, func(data string) error {
-		return c.parseAttrExpression(sc, hitDef_attr, data, true)
+		return c.parseAttrExpression(sc, hitDef_attr, data)
 	}); err != nil {
 		return err
 	}
@@ -2440,7 +2440,7 @@ func (c *CharCompiler) reversalDef(is IniSection, sc *StateControllerBase) (Stat
 		attrSet := false
 		if err = c.stateParam(is, "reversal.attr", false, func(data string) error {
 			attrSet = true
-			return c.parseAttrExpression(sc, reversalDef_reversal_attr, data, false)
+			return c.parseAttrExpression(sc, reversalDef_reversal_attr, data)
 		}); err != nil {
 			return err
 		}
@@ -2470,7 +2470,7 @@ func (c *CharCompiler) modifyReversalDef(is IniSection, sc *StateControllerBase)
 			return err
 		}
 		if err = c.stateParam(is, "reversal.attr", false, func(data string) error {
-			return c.parseAttrExpression(sc, modifyReversalDef_reversal_attr, data, false)
+			return c.parseAttrExpression(sc, modifyReversalDef_reversal_attr, data)
 		}); err != nil {
 			return err
 		}
@@ -3490,7 +3490,7 @@ func (c *CharCompiler) hitOverride(is IniSection, sc *StateControllerBase) (Stat
 			return err
 		}
 		if err := c.stateParam(is, "attr", false, func(data string) error {
-			return c.parseAttrExpression(sc, hitOverride_attr, data, false)
+			return c.parseAttrExpression(sc, hitOverride_attr, data)
 		}); err != nil {
 			return err
 		}
@@ -6755,7 +6755,7 @@ func (c *CharCompiler) getHitVarSet(is IniSection, sc *StateControllerBase) (Sta
 			return err
 		}
 		if err := c.stateParam(is, "attr", false, func(data string) error {
-			return c.parseAttrExpression(sc, getHitVarSet_attr, data, false)
+			return c.parseAttrExpression(sc, getHitVarSet_attr, data)
 		}); err != nil {
 			return err
 		}
