@@ -6271,18 +6271,36 @@ func (c *Char) isHost() bool {
 }
 
 func (c *Char) jugglePoints(id int32) int32 {
-	max := c.gi().data.airjuggle
-
-	// Check if ID is already a target
-	for _, ct := range c.targets {
-		t := sys.playerID(ct)
-		if t != nil && t.id == id {
-			return t.ghv.getJuggle(c.id, max)
-		}
+	if t := sys.playerID(id); t != nil {
+		return c.juggleLeft(t)
 	}
 
-	// If no target is found we just return the char's maximum juggle points
-	return max
+	// If the player doesn't exist we just return the char's maximum juggle points
+	return c.gi().data.airjuggle
+}
+
+// Char whose juggle points this one uses: itself, or the parent or root if shared
+func (c *Char) juggleOwner() *Char {
+	owner := c
+	if c.helperIndex != 0 {
+		switch c.inheritJuggle {
+		case 1:
+			owner = c.parent(false)
+		case 2:
+			owner = c.root(false)
+		}
+	}
+	// The parent may no longer exist
+	if owner == nil {
+		return c
+	}
+	return owner
+}
+
+// Juggle points this char can still use against another
+func (c *Char) juggleLeft(getter *Char) int32 {
+	max := c.gi().data.airjuggle
+	return Min(getter.ghv.getJuggle(c.id, max), getter.ghv.getJuggle(c.juggleOwner().id, max))
 }
 
 func (c *Char) leftEdge() float32 {
@@ -11701,7 +11719,7 @@ func (c *Char) hitPrecheck(getter *Char) bool {
 	// If IkemenVersion, the rules are a little more consistent
 	canJuggle := false
 	if c.asf(ASF_nojugglecheck) ||
-		c.juggle <= getter.ghv.getJuggle(c.id, c.gi().data.airjuggle) ||
+		c.juggle <= c.juggleLeft(getter) ||
 		(c.gi().ikemenver[0] != 0 || c.gi().ikemenver[1] != 0) && getter.hittmp < 2 ||
 		(c.gi().ikemenver[0] == 0 && c.gi().ikemenver[1] == 0 && !c.hasTarget(getter.id)) {
 		canJuggle = true
@@ -11807,7 +11825,6 @@ func (c *Char) resolveHitTrade(getter *Char) (cHits, getterHits bool) {
 // - If the winner spends its hitonce on a closer target in its own pass, the loser is still blocked. The original code had the same issue
 // - If both win but one hit then fails (hitonce spent on a closer target, or a third char's throw), the other still skipped p1stateno
 // - A trade also skips the p1stateno "already hit" check, so such an attack can still land as a plain hit while a third char throws its owner
-// - Getter's juggle check runs before its own pass inherits juggle points (inheritJuggle), so it may use last frame's value
 func (c *Char) hitTradeCheck(getter *Char) (hitLanded, hitTraded bool) {
 	// Check if this pair was already decided this frame. Only winners are stored
 	// If nobody won (e.g. Dodge) the trade is simply decided again
@@ -12683,15 +12700,7 @@ func (c *Char) hitResultCheck(getter *Char, proj *Projectile, hitTraded bool) (h
 	}
 
 	// Helpers can share juggle points with their parent or root
-	var juggleOwner *Char
-	if c.helperIndex != 0 {
-		switch c.inheritJuggle {
-		case 1:
-			juggleOwner = c.parent(false)
-		case 2:
-			juggleOwner = c.root(false)
-		}
-	}
+	juggleOwner := c.juggleOwner()
 
 	if getter.hoverIdx < 0 {
 		// HitOnce drops all targets except the current one
@@ -12699,15 +12708,12 @@ func (c *Char) hitResultCheck(getter *Char, proj *Projectile, hitTraded bool) (h
 			c.releaseTargets(getter.id)
 		}
 
-		// Update parent's or root's target list and juggle points
-		// The cost of this hit is subtracted later, along with the helper's own
-		if juggleOwner != nil {
-			juggleOwner.addTarget(getter.id)
-			jg := juggleOwner.gi().data.airjuggle
-			jg = Min(jg, getter.ghv.getJuggle(juggleOwner.id, jg), getter.ghv.getJuggle(c.id, jg))
-			getter.ghv.dropPlayerId(juggleOwner.id)
-			getter.ghv.addId(juggleOwner.id, jg)
-		}
+		// Update juggle owner's target list and juggle points
+		// The cost of this hit is subtracted later
+		juggleOwner.addTarget(getter.id)
+		jg := c.juggleLeft(getter)
+		getter.ghv.dropPlayerId(juggleOwner.id)
+		getter.ghv.addId(juggleOwner.id, jg)
 
 		// Add players to each other's lists
 		c.addTarget(getter.id)
@@ -12776,7 +12782,7 @@ func (c *Char) hitResultCheck(getter *Char, proj *Projectile, hitTraded bool) (h
 				}
 				for i := range getter.ghv.targetedBy {
 					v := &getter.ghv.targetedBy[i]
-					if v[0] == c.id || juggleOwner != nil && v[0] == juggleOwner.id {
+					if v[0] == c.id || v[0] == juggleOwner.id {
 						v[1] -= cost
 					}
 				}
@@ -14061,7 +14067,7 @@ func (c *Char) cueDebugDraw() {
 			if t := sys.playerID(tpid); t != nil {
 				y += sys.debugLineHeight() * sys.debugFont.yscl / sys.heightScale
 				thid := t.ghv.hitid
-				tjg := t.ghv.getJuggle(c.id, c.gi().data.airjuggle)
+				tjg := c.juggleLeft(t)
 				sys.debugClsnText = append(sys.debugClsnText,
 					DebugClsnText{x: x, y: y, text: fmt.Sprintf("Target: %d, %d, %d", tpid, thid, tjg), r: 255, g: 191, b: 255, a: 255})
 			}
@@ -14767,7 +14773,7 @@ func (cl *CharList) hitDetectionPlayer(c *Char) {
 		}
 
 		// AffectTeam and TeamSide checks
-		// Checked here too so guard distance and juggle inheritance below skip unaffected chars
+		// Checked here too so guard distance below skips unaffected chars
 		if !c.hitdef.affectsTeamside(getter.teamside) {
 			continue
 		}
@@ -14799,30 +14805,6 @@ func (cl *CharList) hitDetectionPlayer(c *Char) {
 			// Set flag
 			if inguardX && inguardY && inguardZ {
 				getter.inguarddist = true
-			}
-		}
-
-		// Inherit parent's or root's juggle points
-		if c.helperIndex != 0 {
-			switch c.inheritJuggle {
-			case 1:
-				if c.parent(false) != nil {
-					for _, v := range getter.ghv.targetedBy {
-						if v[0] == c.parent(false).id {
-							getter.ghv.addId(c.id, v[1])
-							break
-						}
-					}
-				}
-			case 2:
-				if c.root(false) != nil {
-					for _, v := range getter.ghv.targetedBy {
-						if v[0] == c.root(false).id {
-							getter.ghv.addId(c.id, v[1])
-							break
-						}
-					}
-				}
 			}
 		}
 
@@ -15125,7 +15107,7 @@ func (cl *CharList) hitDetectionProjectile(getter *Char) {
 			canJuggle := false
 			if c.asf(ASF_nojugglecheck) ||
 				(c.gi().ikemenver[0] != 0 || c.gi().ikemenver[1] != 0) && getter.hittmp < 2 ||
-				p.hitdef.air_juggle <= getter.ghv.getJuggle(c.id, c.gi().data.airjuggle) {
+				p.hitdef.air_juggle <= c.juggleLeft(getter) {
 				canJuggle = true
 			}
 
