@@ -12682,31 +12682,31 @@ func (c *Char) hitResultCheck(getter *Char, proj *Projectile, hitTraded bool) (h
 		}
 	}
 
+	// Helpers can share juggle points with their parent or root
+	var juggleOwner *Char
+	if c.helperIndex != 0 {
+		switch c.inheritJuggle {
+		case 1:
+			juggleOwner = c.parent(false)
+		case 2:
+			juggleOwner = c.root(false)
+		}
+	}
+
 	if getter.hoverIdx < 0 {
 		// HitOnce drops all targets except the current one
 		if !isProjectile && hd.hitonce > 0 {
 			c.releaseTargets(getter.id)
 		}
 
-		// Juggle points inheriting
-		if c.helperIndex != 0 && c.inheritJuggle != 0 {
-			// Update parent's or root's target list and juggle points
-			sendJuggle := func(origin *Char) {
-				origin.addTarget(getter.id)
-				jg := origin.gi().data.airjuggle
-				for _, v := range getter.ghv.targetedBy {
-					if len(v) >= 2 && (v[0] == origin.id || v[0] == c.id) && v[1] < jg {
-						jg = v[1]
-					}
-				}
-				getter.ghv.dropPlayerId(origin.id)
-				getter.ghv.targetedBy = append(getter.ghv.targetedBy, [...]int32{origin.id, jg - c.juggle})
-			}
-			if c.inheritJuggle == 1 && c.parent(false) != nil {
-				sendJuggle(c.parent(false))
-			} else if c.inheritJuggle == 2 && c.root(false) != nil {
-				sendJuggle(c.root(false))
-			}
+		// Update parent's or root's target list and juggle points
+		// The cost of this hit is subtracted later, along with the helper's own
+		if juggleOwner != nil {
+			juggleOwner.addTarget(getter.id)
+			jg := juggleOwner.gi().data.airjuggle
+			jg = Min(jg, getter.ghv.getJuggle(juggleOwner.id, jg), getter.ghv.getJuggle(c.id, jg))
+			getter.ghv.dropPlayerId(juggleOwner.id)
+			getter.ghv.addId(juggleOwner.id, jg)
 		}
 
 		// Add players to each other's lists
@@ -12770,11 +12770,15 @@ func (c *Char) hitResultCheck(getter *Char, proj *Projectile, hitTraded bool) (h
 		// https://github.com/ikemen-engine/Ikemen-GO/issues/2287
 		if getter.prevfallflag || getter.ghv.fallflag {
 			if !c.asf(ASF_nojugglecheck) {
-				jug := &getter.ghv.targetedBy[len(getter.ghv.targetedBy)-1][1]
+				cost := c.juggle
 				if isProjectile {
-					*jug -= hd.air_juggle
-				} else {
-					*jug -= c.juggle
+					cost = hd.air_juggle
+				}
+				for i := range getter.ghv.targetedBy {
+					v := &getter.ghv.targetedBy[i]
+					if v[0] == c.id || juggleOwner != nil && v[0] == juggleOwner.id {
+						v[1] -= cost
+					}
 				}
 			}
 			// Juggle cost is reset regardless of NoJuggleCheck
