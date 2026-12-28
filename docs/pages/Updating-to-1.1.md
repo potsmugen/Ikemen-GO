@@ -2,6 +2,74 @@ Some features changed in Ikemen GO 1.1, making some content made for 1.0 incompa
 
 # <a name="char">Character Changes</a>
 
+## <a name="char_constants">Constants</a>
+
+Custom constants, stage constants and maps defined in DEF files keep the type they're written in, instead of always being floats. Dividing two ints drops the decimals, so write the value as a float where that matters:
+
+```ini
+[Constants]
+;my.value = 5    ; Const(my.value) / 2 was 2.5 in 1.0, and is 2 in 1.1
+my.value = 5.0   ; Const(my.value) / 2 is 2.5
+```
+
+These `data/common.const` constants were renamed. The old names have no effect:
+* `Default.LegacyGameDistanceSpec` → `Legacy.GameDistanceSpec`
+* `Default.LegacyFallYVelYAccel` → `Legacy.FallYVelYAccel`
+
+## <a name="char_push">Player Push</a>
+
+Characters now push each other when their size boxes overlap, as long as both have a Clsn2. Before, their Clsn2 boxes had to overlap too.
+
+If they're not set in [[Size]](Character-features.md#cns_size), `crouch.sizebox` and `down.sizebox` are now shorter, and `air.sizebox` is higher up. To restore the 1.0 boxes, set all three with `-height` as the top and 0 as the bottom.
+
+## <a name="char_shaders">Custom Shaders</a>
+
+### <a name="char_shaders_sctrl">State controller parameters</a>
+
+The shader parameters were renamed. The old names no longer work, and cause an error in ZSS.
+
+| 1.0 | ShaderSet in 1.1 | Explod, Projectile and their Modify versions in 1.1 |
+|---|---|---|
+| `shader` | `name` | `shader.name` |
+| `shadertime` | `time` (same as 1.0) | `shader.time` |
+| `shaderparam.pX` | `paramX` | `shader.paramX` |
+| `shadertexX.spr` | `texX.spr` | `shader.texX.spr` |
+| `shadertexX.anim` | `texX.anim` | `shader.texX.anim` |
+
+For example:
+```go
+# 1.0
+shaderSet{shader: "myShader"; time: -1; shaderparam.p0: 0.5; shadertex1.spr: 0, 0}
+explod{anim: 10; shader: "myShader"; shadertime: 30; shaderparam.p0: 0.5}
+
+# 1.1
+shaderSet{name: "myShader"; time: -1; param0: 0.5; tex1.spr: 0, 0}
+explod{anim: 10; shader.name: "myShader"; shader.time: 30; shader.param0: 0.5}
+```
+
+### <a name="char_shaders_glsl">Shader files</a>
+
+* The uniforms `p0` to `p15` are replaced by the array `param[16]`, so `p0` becomes `param[0]`.
+* Sprites and palettes can now share a texture with others (a texture atlas). A shader that reads `tex`, `pal`, `tex1` or `tex2` directly must use `spriteUV`, `palUV`, `tex1UV` and `tex2UV` to find its own area.
+* On Vulkan, the uniform layouts changed. Update them and compile the `.spv` file again.
+
+The easiest way to update a shader is to replace its declarations and its copy of the engine's sprite code with the new shader library. It works on every renderer:
+
+```glsl
+#include "sprite_lib.frag.glsl"
+
+void main() {
+	vec2 uv = ikemenSpriteUV(); // 0 to 1 across the sprite
+	uv.x += sin(uv.y * 20.0 + sTime * 0.1) * param[0];
+	FragColor = ikemenSpriteColor(uv); // Normal sprite color, with palette and PalFX
+}
+```
+
+Use `ikemenSampleTex1(uv)` and `ikemenSampleTex2(uv)` to read `tex1` and `tex2`. A shader that uses `bgl_RenderedTexture` still has to declare it. For Vulkan, compile with the folder of [sprite_lib.frag.glsl](https://github.com/ikemen-engine/Ikemen-GO/blob/develop/src/shaders/sprite_lib.frag.glsl) as an include folder:
+```
+glslc -fshader-stage=frag -std=450core -I <folder> shader.frag -o shader.frag.spv
+```
+
 ## <a name="char_sctrl">State Controllers</a>
 
 ### <a name="char_sctrl_dialogue">Dialogue</a>
@@ -44,6 +112,8 @@ value = 9100,0
 
 A HitDef whose `attr` has no S, C or A flag never hits. Before, it only missed targets without HitBy.
 
+For characters with `ikemenversion`, `guard.ctrltime` defaults to `guard.hittime` instead of `guard.slidetime`.
+
 ### <a name="char_sctrl_hitoverride">HitOverride</a>
 
 A HitDef with `p1stateno` or `p2stateno` no longer misses when the enemy has a matching HitOverride. The hit connects and the enemy enters the override state. Grab reversals still miss, and `missonoverride` still applies.
@@ -60,7 +130,22 @@ A HitDef with `p1stateno` or `p2stateno` no longer misses when the enemy has a m
 
 ### <a name="char_triggers_map">Map</a>
 
-A map that was never set reads as int 0 instead of float 0.
+Maps keep the type of the value they're given, instead of always being floats. A map that was never set reads as int 0. Dividing two ints drops the decimals, so use a float where that matters:
+
+```go
+map(x) := 5;
+let half = map(x) / 2;   # 2.5 in 1.0, 2 in 1.1
+let half = map(x) / 2.0; # 2.5
+```
+
+# <a name="focallength">Focal Length</a>
+
+The default `focallength` is now 512 scaled to the localcoord, instead of always 2048. With a perspective `projection`, characters, explods, projectiles and stage backgrounds look the same as before at a 1280 wide localcoord, but the perspective gets stronger at smaller ones. To restore the 1.0 look, set `focallength = 2048`.
+
+# <a name="xshear">Xshear</a>
+
+* In stage backgrounds and lifebar animations, `xshear` no longer depends on the localcoord. To keep the 1.0 look, multiply it by about 240 / localcoord height. For example, `xshear = 0.6` in a 1280x720 stage becomes `0.2`.
+* Rotated elements, except tiled backgrounds and shadows with `angle`, leaned the opposite way in 1.0. Change the sign of their `xshear`.
 
 # <a name="screenpack">Screenpack Changes</a>
 
@@ -73,6 +158,8 @@ Screenpacks made for 1.0 can be converted with the [screenpack updater](https://
 * The Attract Mode start screen is the new `[Start Screen]` section. Its `[Attract Mode]` `start.*` parameters move there without the prefix. `start.storyboard` stays in `[Attract Mode]` as `storyboard`.
 
 # <a name="select">Select.def Changes</a>
+
+Slots are now written as `slot { ... }`. Remove the `=` from the old `slot = { ... }` form, or its characters won't share a slot.
 
 Characters sharing a slot are no longer cycled with the slot's `next` and `previous` parameters. They use the `[Select Info]` `cell.slot.next.key` and `cell.slot.previous.key` buttons.
 
