@@ -682,7 +682,7 @@ func (f *Font_VK) Printf(x, y float32, xscl, yscl float32, spacingXAdd float32, 
 	vk.CmdPushConstants(r.commandBuffers[0], gfxFont.(*FontRenderer_VK).program.pipelineLayout, vk.ShaderStageFlags(vk.ShaderStageFragmentBit), 8*4, 4*4, unsafe.Pointer(&palMulHue[0]))
 	vk.CmdPushConstants(r.commandBuffers[0], gfxFont.(*FontRenderer_VK).program.pipelineLayout, vk.ShaderStageFlags(vk.ShaderStageFragmentBit), 12*4, 4*4, unsafe.Pointer(&palNegPad[0]))
 	vk.CmdPushConstants(r.commandBuffers[0], gfxFont.(*FontRenderer_VK).program.pipelineLayout, vk.ShaderStageFlags(vk.ShaderStageVertexBit), 16*4, 4*2, unsafe.Pointer(&resolution[0]))
-	// Use glyphs made at the on-screen size, k scales them back to font units
+	// Use glyphs made for the on-screen size, k scales them back to font units
 	rscl := yscl
 	if rscl == 0 {
 		rscl = xscl
@@ -863,7 +863,7 @@ func (f *Font_VK) printfCustom(x, y float32, xscl, yscl float32, spacingXAdd flo
 	}
 	f.customShader.setUniforms()
 
-	// Use glyphs made at the on-screen size, k scales them back to font units
+	// Use glyphs made for the on-screen size, k scales them back to font units
 	rscl := yscl
 	if rscl == 0 {
 		rscl = xscl

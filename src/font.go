@@ -47,9 +47,12 @@ type character struct {
 // Max extra TTF glyph sizes per font. After that the closest size is reused.
 const ttfMaxRasterSizes = 8
 
-// Pixel size at which TTF text drawn at yscl appears on screen.
+// Pixel size to make the glyphs of TTF text drawn at yscl
+// Filtering blends 2 texels in each direction, so glyphs at the exact size (1x) blur when they're between whole pixels
+// Larger glyphs make that blur smaller than a pixel, but at 2x and above some texels get skipped and moving text shimmers
+// 1.75x varied the least in a test with Open Sans at 12, 18 and 27 px (lines averaged 92-104% of the sharpness of aligned text, against 40-100% at 1x)
 func ttfRasterSize(nominal int32, yscl float32) int32 {
-	px := float64(nominal) * math.Abs(float64(yscl)) * float64(sys.heightScale)
+	px := float64(nominal) * math.Abs(float64(yscl)) * float64(sys.heightScale) * 1.75
 	if px <= 0 || math.IsNaN(px) || math.IsInf(px, 0) {
 		return nominal
 	}

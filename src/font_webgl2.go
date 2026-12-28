@@ -235,7 +235,7 @@ func (f *Font_WebGL2) Printf(x, y float32, xscl, yscl float32, spacingXAdd float
 		r.SetUniformFSub(program.uniforms["resolution"], float32(f.windowWidth), float32(f.windowHeight))
 	}
 
-	// Use glyphs made at the on-screen size, k scales them back to font units
+	// Use glyphs made for the on-screen size, k scales them back to font units
 	rscl := yscl
 	if rscl == 0 {
 		rscl = xscl
