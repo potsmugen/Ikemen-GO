@@ -14251,11 +14251,14 @@ func (c *Char) cueDraw() {
 				// The constant uses the char's own localcoord, even in custom states
 				shadowOffsetConst := c.size.shadowoffset * c.baselocalscl
 
-				// Where the sprite is drawn when the char stands on the ground
-				groundLevel := c.offsetY() * c.localscl
-				if sys.zEnabled() {
-					groundLevel = sys.drawposYfromZ(groundLevel, c.localscl, c.interPos[2], c.zScale)
-				}
+				// The ground level must not include offsetY(), so that the offset counts as height above the ground
+				// Otherwise the shadow's rotation, shear and perspective would ignore it
+				// Mugen ignores the offset when fading shadows. Doesn't make much sense and seems like an omission
+				//groundLevel := c.offsetY() * c.localscl
+				//if sys.zEnabled() {
+				//	groundLevel = sys.drawposYfromZ(groundLevel, c.localscl, c.interPos[2], c.zScale)
+				//}
+				groundLevel := drawZoff
 
 				// Determine shadow scale
 				// Get the Yscale defined by ModifyShadow/Reflection or keep the one from the stage
