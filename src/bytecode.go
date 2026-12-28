@@ -9407,6 +9407,11 @@ func (sc modifyHitDef) Run(c *Char, _ []int32) bool {
 			return true // Already handled. Avoid runSub
 		}
 		hitDef(sc).runSub(c, &crun.hitdef, redirscale, paramID, exp)
+		// Hits by the char itself use the char's juggle cost, not the HitDef's
+		// TODO: Remove this if each HitDef gets its own juggle cost
+		if paramID == hitDef_air_juggle {
+			crun.juggle = crun.hitdef.air_juggle
+		}
 		return true
 	})
 	return false
@@ -9446,6 +9451,11 @@ func (sc modifyReversalDef) Run(c *Char, _ []int32) bool {
 			return true // Already handled. Avoid default
 		default:
 			hitDef(sc).runSub(c, &crun.hitdef, redirscale, paramID, exp)
+			// Hits by the char itself use the char's juggle cost, not the ReversalDef's
+			// TODO: Remove this if each HitDef gets its own juggle cost
+			if paramID == hitDef_air_juggle {
+				crun.juggle = crun.hitdef.air_juggle
+			}
 		}
 		return true
 	})
