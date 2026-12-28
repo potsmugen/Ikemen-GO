@@ -853,7 +853,11 @@ func (s *System) eventUpdate() bool {
 	for _, v := range s.shortcutScripts {
 		v.Activate = false
 	}
-	s.window.pollEvents()
+	// Leave the inputs for frames that run a tick, or they could be lost
+	// Menus and pauses don't run ticks, but still need inputs
+	if s.tickFrame() || s.matchPaused() || !s.gameRunning {
+		s.window.pollEvents()
+	}
 	s.gameEnd = s.window.shouldClose()
 	return !s.gameEnd
 }
@@ -1051,7 +1055,7 @@ func (s *System) measureFrame(fps int) {
 	t := &s.frameTiming
 	now := time.Now()
 	if !t.drawStart.IsZero() && fps > 0 {
-		// A long hitch counts as one frame, so it's forgotten sooner
+		// Limit this to one frame, so a single frame drop doesn't affect the next ones for long
 		t.drawTime = recentPeak(t.drawTime, min(now.Sub(t.drawStart), time.Second/time.Duration(fps)))
 	}
 	// A late loading frame adds 1 ms of present room, and on-time ones take it back slowly
@@ -1065,21 +1069,18 @@ func (s *System) measureFrame(fps int) {
 	t.lastEnd = now
 }
 
-// Waits until the next tick is due when a frame has several, so input is read at an even pace and not in bursts
+// When rendering is slower than the game logic, a frame has several ticks
+// Wait between them so that inputs are read evenly
 // The ticks move closer together if drawing needs the time
-// Replays and delay netplay still get one input per frame, so their inputs always match the recording or the other player
+// This doesn't affect replays and delay netplay, which read inputs once per frame
 func (s *System) awaitNextTick() {
-	// Only needed when rendering is slower than the game logic
-	// Otherwise every tick already gets its own input read
-	ticksPerFrame := s.oldNextAddTime
-	if ticksPerFrame <= 1 {
-		return
-	}
 	t := &s.frameTiming
-	interval := time.Duration(float32(time.Second) / float32(s.gameRenderSpeed()) / ticksPerFrame)
+	interval := time.Second / time.Duration(s.gameLogicSpeed())
 
 	// Share the time left before drawing between the ticks left in this frame
 	ticksLeft := math.Ceil(float64(s.tickCountF-float32(s.tickCount))) + 1
+	// Minor issue: With VSync, presentTime includes the wait for the screen refresh
+	// At 60 fps with raised game speed, that can leave no time to spread the ticks, so they run in bursts
 	drawDeadline := s.redrawWait.nextTime.Add(-t.drawTime - t.presentTime - loadingFrameMargin)
 	available := time.Duration(float64(drawDeadline.Sub(s.redrawWait.frameStart)) / ticksLeft)
 

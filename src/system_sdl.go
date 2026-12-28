@@ -18,6 +18,7 @@ type Window struct {
 	closeflag       bool
 	focused         bool
 	renderingPaused bool // for Android Activity resume behavior
+	pendingEvents   []sdl.Event // Kept over several polls after a frame drop
 }
 
 func (s *System) newWindow(w, h int) (*Window, error) {
@@ -401,12 +402,70 @@ func (w *Window) UpdateDebugFPS() {
 	sys.gameFPS += (instant - sys.gameFPS) * a
 }
 
+// Returns which button an event changes
+// All directions of a player count as the same button
+func eventButton(event sdl.Event) (button [2]int, ok bool) {
+	device, code, configs := -1, 0, sys.keyConfig
+	switch t := event.(type) {
+	case sdl.KeyboardEvent:
+		code, ok = int(t.Keysym.Sym), t.Repeat == 0
+	case sdl.ControllerButtonEvent:
+		device, code, configs = findControllerIndex(t.Which), int(t.Button), sys.joystickConfig
+		// Skip extra buttons like paddles
+		// They can't be mapped, and their numbers overlap with the sticks
+		ok = device != -1 && code < len(buttonOrder)
+	case sdl.ControllerAxisEvent:
+		device, configs = findControllerIndex(t.Which), sys.joystickConfig
+		if device == -1 {
+			return
+		}
+		// Sticks and triggers send many events, but only crossing the threshold counts
+		threshold := sys.cfg.Input.ControllerStickSensitivity
+		if t.Axis >= sdl.CONTROLLER_AXIS_TRIGGERLEFT {
+			threshold = sys.cfg.Input.XinputTriggerSensitivity
+		}
+		axes := input.controllerstate[device].Axes
+		before := NormalizeAxes(&axes)[t.Axis]
+		axes[t.Axis] = convertI16toI8(t.Value)
+		after := NormalizeAxes(&axes)[t.Axis]
+		// Same numbers as in ButtonToStringLUT
+		// Minor issue: If only the negative side of a stick is mapped to a direction, it isn't grouped with the other directions
+		code = [6]int{17, 18, 23, 24, 19, 20}[t.Axis]
+		ok = (before > threshold) != (after > threshold) || (before < -threshold) != (after < -threshold)
+	}
+	if !ok {
+		return
+	}
+	for i, kc := range configs {
+		if kc.Joy == device && (code == kc.dU || code == kc.dD || code == kc.dL || code == kc.dR) {
+			return [2]int{device, -1 - i}, true
+		}
+	}
+	return [2]int{device, code}, true
+}
+
 func (w *Window) pollEvents() {
 	if sys.keyInput != KeyUnknown && !sys.keyState[sys.keyInput] && sys.keyInputFrame != sys.frameCounter {
 		sys.keyInput = KeyUnknown
 		sys.keyString = ""
 	}
+	// After a frame drop, inputs arrive all at once and quick motions would be lost
+	// So each tick only gets one change per button until there are none left
+	// Minor issue: Quick inputs can still be lost if the frame is less than 17 ms late, or if nothing was drawn for 250 ms
+	spreadInputs := sys.frameSkip || len(w.pendingEvents) > 0
 	for event := sdl.PollEvent(); event != nil; event = sdl.PollEvent() {
+		w.pendingEvents = append(w.pendingEvents, event)
+	}
+	changed := make(map[[2]int]bool)
+	for len(w.pendingEvents) > 0 {
+		event := w.pendingEvents[0]
+		if button, ok := eventButton(event); ok && spreadInputs {
+			if changed[button] {
+				break
+			}
+			changed[button] = true
+		}
+		w.pendingEvents = w.pendingEvents[1:]
 		switch t := event.(type) {
 		case sdl.CommonEvent:
 			// Android Vulkan behavior (Activity background/resume)
