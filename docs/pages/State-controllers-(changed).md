@@ -1035,6 +1035,8 @@ If set to 1, helper shares parent's sound channels. Setting it to 2 does the sam
 
 If set to 1, helper's attacks also update parent's target list and add to the parent's juggle points. Also, the helper will inherit its parent's juggle points against attacked enemy. Setting it to 2 does the same thing but for root instead of parent. Defaults to 0.
 
+**Nightly build only:** Only juggle points are shared. Enemies hit by the helper are no longer added to the parent's or root's target list.
+
 ### <a name="changed_helper_keyctrl">keyctrl</a>
 
 In Mugen this parameter accepts a single boolean int value that makes the helper being able to read command input and inherit its root's State -1. In Ikemen GO, on top of this functionality, the parameter optionally accepts more values that enable additional root's negative state inheritance (2 means that helper inherit its root's State -2 and so forth).
