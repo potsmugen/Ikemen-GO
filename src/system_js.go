@@ -34,10 +34,11 @@ type Window struct {
 	rafCb js.Func
 
 	// browser event queue, filled by JS listeners, drained in pollEvents
-	evMu    sync.Mutex
-	events  []jsEvent
-	taps    []Key
-	jsFuncs []js.Func
+	evMu          sync.Mutex
+	events        []jsEvent
+	pendingEvents []jsEvent // Inputs still waiting for their tick after a frame drop
+	taps          []Key
+	jsFuncs       []js.Func
 }
 
 func (s *System) newWindow(w, h int) (*Window, error) {
@@ -218,20 +219,49 @@ func (w *Window) UpdateDebugFPS() {
 	updateDebugFPS(uint64(time.Now().UnixNano()), 1e9)
 }
 
+// Returns which button an event changes
+// All directions of a player count as the same button
+func eventButton(ev jsEvent) (button int, ok bool) {
+	// Auto-repeats don't change anything
+	if ev.kind > 1 || sys.keyState[ev.key] == (ev.kind == 0) {
+		return
+	}
+	code := int(ev.key)
+	for i, kc := range sys.keyConfig {
+		if kc.Joy == -1 && (code == kc.dU || code == kc.dD || code == kc.dL || code == kc.dR) {
+			return -1 - i, true
+		}
+	}
+	return code, true
+}
+
 func (w *Window) pollEvents() {
 	for _, key := range w.taps {
 		sys.keyState[key] = false
 	}
 	w.taps = w.taps[:0]
 	clearReleasedKey()
+	// After a frame drop, inputs arrive all at once and quick motions would be lost
+	// So each tick only gets one change per button until there are none left
+	// Minor issue: This can't be done for gamepads, because the browser only gives their current state
+	spreadInputs := sys.frameSkip || len(w.pendingEvents) > 0
 	w.evMu.Lock()
-	events := w.events
+	w.pendingEvents = append(w.pendingEvents, w.events...)
 	w.events = nil
 	w.evMu.Unlock()
 
+	changed := make(map[int]bool)
 	var pressed []Key
 	var text strings.Builder
-	for _, ev := range events {
+	for len(w.pendingEvents) > 0 {
+		ev := w.pendingEvents[0]
+		if button, ok := eventButton(ev); ok && spreadInputs {
+			if changed[button] {
+				break
+			}
+			changed[button] = true
+		}
+		w.pendingEvents = w.pendingEvents[1:]
 		switch ev.kind {
 		case 0:
 			pressed = append(pressed, ev.key)
