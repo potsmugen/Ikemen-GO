@@ -980,12 +980,14 @@ func (s *System) await(fps int) bool {
 	s.measureFrame(fps)
 	if !s.frameSkip && !s.window.renderingPaused {
 		// Render the finished frame
+		presentStart := time.Now()
 		gfx.EndFrame()
 		if gfx.GetName()[:6] == "OpenGL" {
 			s.window.SwapBuffers()
 		} else {
 			gfx.Await()
 		}
+		s.frameTiming.presentTime = recentPeak(s.frameTiming.presentTime, time.Since(presentStart))
 		s.window.UpdateDebugFPS()
 
 		if s.screenshotInFlight || s.isTakingScreenshot {
@@ -1065,7 +1067,7 @@ func (s *System) await(fps int) bool {
 const (
 	// Time each frame spends on queued main thread tasks, so loading can't freeze a frame. A match load can give it more
 	mainThreadTaskFrameBudget = 8 * time.Millisecond
-	// Room kept for presenting the frame, so a loading frame still makes it in time
+	// Room kept for presenting the frame, so loading frames and frames with several ticks still make it in time
 	loadingFrameMargin = 3 * time.Millisecond
 	// The most the margin grows to when frames keep coming late
 	maxLoadingFrameMargin = 8 * time.Millisecond
@@ -1073,24 +1075,29 @@ const (
 	loadingBlankTaskBudget = 100 * time.Millisecond
 )
 
-// Measurements of recent frames, for the upload time of loading frames
+// Measurements of recent frames, for the upload time of loading frames and the wait between ticks
 type frameTiming struct {
 	drawStart, lastEnd time.Time     // When the current frame started drawing, and when the last one ended
 	drawTime           time.Duration // Recent time frames take to draw
+	presentTime        time.Duration // Recent time finished frames take to reach the screen
 	lateMargin         time.Duration // Present room added to loadingFrameMargin after late loading frames
+}
+
+// The longest recent time. A slower frame raises it at once, faster ones lower it gradually
+func recentPeak(peak, d time.Duration) time.Duration {
+	if d >= peak {
+		return d
+	}
+	return peak - (peak-d)/8
 }
 
 // Measures the frame that just ended
 func (s *System) measureFrame(fps int) {
 	t := &s.frameTiming
 	now := time.Now()
-	// The longest recent drawing time. A slower frame raises it at once, faster ones lower it gradually
-	if !t.drawStart.IsZero() {
-		if d := now.Sub(t.drawStart); d >= t.drawTime {
-			t.drawTime = d
-		} else {
-			t.drawTime -= (t.drawTime - d) / 8
-		}
+	if !t.drawStart.IsZero() && fps > 0 {
+		// A long hitch counts as one frame, so it's forgotten sooner
+		t.drawTime = recentPeak(t.drawTime, min(now.Sub(t.drawStart), time.Second/time.Duration(fps)))
 	}
 	// A late loading frame adds 1 ms of present room, and on-time ones take it back slowly
 	if !t.lastEnd.IsZero() && fps > 0 && s.loader.foregroundBusy() && !s.loadingBlank {
@@ -1101,6 +1108,32 @@ func (s *System) measureFrame(fps int) {
 		}
 	}
 	t.lastEnd = now
+}
+
+// Waits until the next tick is due when a frame has several, so input is read at an even pace and not in bursts
+// The ticks move closer together if drawing needs the time
+// Replays and delay netplay still get one input per frame, so their inputs always match the recording or the other player
+func (s *System) awaitNextTick() {
+	// Only needed when rendering is slower than the game logic
+	// Otherwise every tick already gets its own input read
+	ticksPerFrame := s.oldNextAddTime
+	if ticksPerFrame <= 1 {
+		return
+	}
+	t := &s.frameTiming
+	interval := time.Duration(float32(time.Second) / float32(s.gameRenderSpeed()) / ticksPerFrame)
+
+	// Share the time left before drawing between the ticks left in this frame
+	ticksLeft := math.Ceil(float64(s.tickCountF-float32(s.tickCount))) + 1
+	drawDeadline := s.redrawWait.nextTime.Add(-t.drawTime - t.presentTime - loadingFrameMargin)
+	available := time.Duration(float64(drawDeadline.Sub(s.redrawWait.frameStart)) / ticksLeft)
+
+	// Sounds are timed from here, so it must follow each tick
+	s.redrawWait.frameStart = s.redrawWait.frameStart.Add(max(min(interval, available), 0))
+	time.Sleep(time.Until(s.redrawWait.frameStart))
+
+	// Don't count the wait as drawing time
+	t.drawStart = time.Now()
 }
 
 // While a match loads, uploads can use the part of the frame that drawing doesn't need
@@ -4612,6 +4645,7 @@ func (s *System) runMatch() (reload bool) {
 		if !s.addFrameTime(s.turbo) {
 			// The iteration ends early, so end the step here or the next iteration steps again
 			s.frameStepFlag = false
+			s.awaitNextTick()
 			if !s.eventUpdate() {
 				return false
 			}
