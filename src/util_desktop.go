@@ -49,7 +49,7 @@ func LoadFntTtf(f *Fnt, fontfile string, filename string, height int32) {
 	} else {
 		f.Size[1] = uint16(height)
 	}
-	ttf, err := gfxFont.LoadFont(fileDir, height, int(sys.gameWidth), int(sys.gameHeight))
+	ttf, err := gfxFont.LoadFont(fileDir, height, sys.gameWidth, sys.gameHeight)
 	if err != nil {
 		panic(fmt.Errorf("failed to load ttf font %v: %w", fileDir, err))
 	}

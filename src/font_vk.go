@@ -323,7 +323,7 @@ func (r *FontRenderer_VK) Init(rendererVk interface{}) {
 	}
 }
 
-func (r *FontRenderer_VK) LoadFont(file string, scale int32, windowWidth int, windowHeight int) (interface{}, error) {
+func (r *FontRenderer_VK) LoadFont(file string, scale int32, windowWidth, windowHeight float32) (interface{}, error) {
 
 	fd, err := os.Open(file)
 	if err != nil {
@@ -598,9 +598,9 @@ func (f *Font_VK) SetCustomShader(shader CustomShaderRenderData) {
 	f.customShader = shader
 }
 
-func (f *Font_VK) UpdateResolution(windowWidth int, windowHeight int) {
-	f.resolution[0] = float32(windowWidth)
-	f.resolution[1] = float32(windowHeight)
+func (f *Font_VK) UpdateResolution(windowWidth, windowHeight float32) {
+	f.resolution[0] = windowWidth
+	f.resolution[1] = windowHeight
 	return
 }
 
