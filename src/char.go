@@ -6299,8 +6299,7 @@ func (c *Char) juggleOwner() *Char {
 
 // Juggle points this char can still use against another
 func (c *Char) juggleLeft(getter *Char) int32 {
-	max := c.gi().data.airjuggle
-	return Min(getter.ghv.getJuggle(c.id, max), getter.ghv.getJuggle(c.juggleOwner().id, max))
+	return getter.ghv.getJuggle(c.juggleOwner().id, c.gi().data.airjuggle)
 }
 
 func (c *Char) leftEdge() float32 {
@@ -11721,7 +11720,7 @@ func (c *Char) hitPrecheck(getter *Char) bool {
 	if c.asf(ASF_nojugglecheck) ||
 		c.juggle <= c.juggleLeft(getter) ||
 		(c.gi().ikemenver[0] != 0 || c.gi().ikemenver[1] != 0) && getter.hittmp < 2 ||
-		(c.gi().ikemenver[0] == 0 && c.gi().ikemenver[1] == 0 && !c.hasTarget(getter.id)) {
+		(c.gi().ikemenver[0] == 0 && c.gi().ikemenver[1] == 0 && !getter.ghv.idMatch(c.juggleOwner().id)) {
 		canJuggle = true
 	}
 	if !canJuggle {
@@ -12708,14 +12707,11 @@ func (c *Char) hitResultCheck(getter *Char, proj *Projectile, hitTraded bool) (h
 			c.releaseTargets(getter.id)
 		}
 
-		// Update juggle owner's target list and juggle points
-		// The cost of this hit is subtracted later
-		juggleOwner.addTarget(getter.id)
-		jg := c.juggleLeft(getter)
-		getter.ghv.dropPlayerId(juggleOwner.id)
-		getter.ghv.addId(juggleOwner.id, jg)
+		// Track the juggle owner's points on the getter, even if the owner itself never hits
+		getter.ghv.addId(juggleOwner.id, c.gi().data.airjuggle)
 
 		// Add players to each other's lists
+		// The attacker must be last in the getter's list
 		c.addTarget(getter.id)
 		getter.ghv.addId(c.id, c.gi().data.airjuggle)
 	}
@@ -12782,7 +12778,7 @@ func (c *Char) hitResultCheck(getter *Char, proj *Projectile, hitTraded bool) (h
 				}
 				for i := range getter.ghv.targetedBy {
 					v := &getter.ghv.targetedBy[i]
-					if v[0] == c.id || v[0] == juggleOwner.id {
+					if v[0] == juggleOwner.id {
 						v[1] -= cost
 					}
 				}

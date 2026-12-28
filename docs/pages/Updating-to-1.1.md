@@ -36,6 +36,10 @@ trigger1 = DialogueVar(cue) = "voice"
 value = 9100,0
 ```
 
+### <a name="char_sctrl_helper">Helper</a>
+
+`inheritjuggle` no longer adds the enemies hit by the helper to the parent's or root's target list. Use [TargetAdd](State-controllers-(new).md#new_targetadd) for that.
+
 ### <a name="char_sctrl_hitdef">HitDef</a>
 
 A HitDef whose `attr` has no S, C or A flag never hits. Before, it only missed targets without HitBy.
