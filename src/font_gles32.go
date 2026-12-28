@@ -244,7 +244,7 @@ func (f *Font_GLES32) Printf(x, y float32, xscl, yscl float32, spacingXAdd float
 	// No explicit unit 0 activation needed anymore
 	//mr.bindVertexArray(gfxFont.(*FontRenderer_GLES32).vao)
 
-	// Use glyphs made at the on-screen size, k scales them back to font units
+	// Use glyphs made for the on-screen size, k scales them back to font units
 	rscl := yscl
 	if rscl == 0 {
 		rscl = xscl
