@@ -15,7 +15,7 @@ const MaxFontBatchSize = 250
 
 type FontRenderer interface {
 	Init(renderer interface{})
-	LoadFont(file string, scale int32, windowWidth int, windowHeight int) (Font, error)
+	LoadFont(file string, scale int32, windowWidth, windowHeight float32) (Font, error)
 	//LoadTrueTypeFont(program uint32, r io.Reader, scale int32, low, high rune, dir Direction) (Font, error)
 	//newProgram(GLSLVersion uint, vertexShaderSource, fragmentShaderSource string) (uint32, error)
 }
@@ -24,7 +24,7 @@ type Font interface {
 	SetColor(red float32, green float32, blue float32, alpha float32)
 	SetBlending(eq BlendEquation, src, dst BlendFunc)
 	SetPalFX(spfx ShaderPalFX)
-	UpdateResolution(windowWidth int, windowHeight int)
+	UpdateResolution(windowWidth, windowHeight float32)
 	Printf(x, y float32, xscl, yscl float32, spacingXAdd float32, align int32, blend bool, window [4]int32,
 		rxadd float32, rot Rotation, projectionMode int32, fLength float32, rcx, rcy float32,
 		fs string, argv ...interface{}) error
@@ -108,7 +108,7 @@ type TtfFont interface {
 	Printf(x, y float32, xscl, yscl float32, spacingXAdd float32, align int32, blend bool, window [4]int32,
 		rxadd float32, rot Rotation, projectionMode int32, fLength float32, rcx, rcy float32,
 		fs string, argv ...interface{}) error
-	UpdateResolution(windowWidth int, windowHeight int)
+	UpdateResolution(windowWidth, windowHeight float32)
 	SetCustomShader(shader CustomShaderRenderData)
 }
 
@@ -784,7 +784,9 @@ func (f *Fnt) DrawTtf(txt string, x, y, lineY, xscl, yscl, rxadd float32, rot Ro
 	}
 
 	if f.ttf != nil {
-		f.ttf.UpdateResolution(int(sys.gameWidth), int(sys.gameHeight))
+		// Keep the fraction of the game width (426.67 in 16:9), or text drifts to the right across the screen
+		//f.ttf.UpdateResolution(int(sys.gameWidth), int(sys.gameHeight))
+		f.ttf.UpdateResolution(sys.gameWidth, sys.gameHeight)
 	}
 
 	x += float32(sys.gameWidth-320) / 2

@@ -19,8 +19,8 @@ type Font_WebGL2 struct {
 	fontChar     map[rune]*character
 	ttf          *truetype.Font
 	scale        int32
-	windowWidth  int
-	windowHeight int
+	windowWidth  float32
+	windowHeight float32
 	textures     []*TextureAtlas
 	color        color
 	blendEq      BlendEquation
@@ -71,7 +71,7 @@ func (r *FontRenderer_WebGL2) Init(renderer interface{}) {
 }
 
 // Builds the font structure
-func (r *FontRenderer_WebGL2) LoadFont(file string, scale int32, windowWidth int, windowHeight int) (Font, error) {
+func (r *FontRenderer_WebGL2) LoadFont(file string, scale int32, windowWidth, windowHeight float32) (Font, error) {
 	fd, err := os.Open(file)
 	if err != nil {
 		return nil, err
@@ -108,7 +108,7 @@ func (f *Font_WebGL2) SetCustomShader(shader CustomShaderRenderData) {
 	f.customShader = shader
 }
 
-func (f *Font_WebGL2) UpdateResolution(windowWidth int, windowHeight int) {
+func (f *Font_WebGL2) UpdateResolution(windowWidth, windowHeight float32) {
 	f.windowWidth = windowWidth
 	f.windowHeight = windowHeight
 }
@@ -185,7 +185,7 @@ func (f *Font_WebGL2) Printf(x, y float32, xscl, yscl float32, spacingXAdd float
 
 	// Setup Custom Shader
 	if custom {
-		w, h := float32(f.windowWidth), float32(f.windowHeight)
+		w, h := f.windowWidth, f.windowHeight
 		proj := gfx.OrthographicProjectionMatrix(0, w, h, 0, -1, 1)
 		identity := []float32{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}
 		r.SetUniformMatrix("projection", proj[:])
@@ -232,7 +232,7 @@ func (f *Font_WebGL2) Printf(x, y float32, xscl, yscl float32, spacingXAdd float
 		r.SetUniformISub(program.uniforms["palNeg"], int32(Btoi(f.shaderPalFX.neg)))
 
 		//set screen resolution
-		r.SetUniformFSub(program.uniforms["resolution"], float32(f.windowWidth), float32(f.windowHeight))
+		r.SetUniformFSub(program.uniforms["resolution"], f.windowWidth, f.windowHeight)
 	}
 
 	// Use glyphs made for the on-screen size, k scales them back to font units

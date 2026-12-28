@@ -71,7 +71,7 @@ func LoadFntTtf(f *Fnt, fontfile string, filename string, height int32) {
 	}
 
 	// 3. Load the TTF
-	ttf, err := gfxFont.LoadFont(fileDir, height, int(sys.gameWidth), int(sys.gameHeight))
+	ttf, err := gfxFont.LoadFont(fileDir, height, sys.gameWidth, sys.gameHeight)
 	if err != nil {
 		// Instead of a pure panic, log exactly where it looked
 		Logcat(fmt.Sprintf("ERROR: Failed to load TTF from %s", fileDir))
