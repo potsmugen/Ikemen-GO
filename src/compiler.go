@@ -1402,28 +1402,43 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 	}
 
 	// Checks for "=" or "!=" after a trigger without consuming it
+	// In CNS this also removes any junk before the operator
 	nextIsEqne := func() bool {
+		*in = strings.TrimSpace(*in)
 		savedIn := *in
-		defer func() { *in = savedIn }()
 		tok := c.tokenizer(in)
 		if tok == "=" || tok == "!=" {
+			*in = savedIn
 			return true
 		}
 		// ZSS rejects any incorrect token
 		if c.zssMode || !sys.ignoreMostErrors {
+			*in = savedIn
 			return false
 		}
 		// CNS tolerates them but prints a warning
-		// Because Mugen ignores junk before the '=' in these triggers, e.g. "! =" or "p2statetype ?= A"
+		// Because Mugen ignores junk before the '=' in these triggers, e.g. "! =", "p2statetype ?= A" or "name(0) ="
 		// https://github.com/ikemen-engine/Ikemen-GO/issues/4206
-		ignored := tok
-		for c.isOperator(tok) == 0 {
+		// https://github.com/ikemen-engine/Ikemen-GO/issues/4318
+		depth := 0
+		for tok != "" && (depth > 0 || c.isOperator(tok) == 0) {
+			// Junk in parentheses is skipped as a whole, even if it has operators
+			switch tok {
+			case "(":
+				depth++
+			case ")":
+				depth--
+			}
+			rest := *in
 			tok = c.tokenizer(in)
 			if tok == "=" || tok == "!=" {
+				ignored := strings.TrimSpace(strings.TrimSuffix(savedIn, rest))
 				sys.appendToConsole(c.charWarn() + "Ignored '" + ignored + "' before '" + tok + "'")
+				*in = rest
 				return true
 			}
 		}
+		*in = savedIn
 		return false
 	}
 
@@ -2026,6 +2041,7 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 	case "animtime":
 		out.append(OC_animtime)
 	case "authorname":
+		nextIsEqne() // Skips junk before the operator
 		out.append(OC_const_, OC_const_authorname)
 	case "backedge":
 		out.append(OC_backedge)
@@ -3479,6 +3495,7 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 		case "p8name":
 			opc = OC_const_p8name
 		}
+		nextIsEqne() // Skips junk before the operator
 		out.append(OC_const_, opc)
 	case "numenemy":
 		out.append(OC_numenemy)
@@ -4344,6 +4361,10 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 			opc = OC_const_stagevar_reflection_shader
 		default:
 			return bvNone(), Error("Invalid StageVar argument: " + svname)
+		}
+		switch svname {
+		case "info.author", "info.displayname", "info.name":
+			nextIsEqne() // Skips junk before the operator
 		}
 		out.append(OC_const_)
 		out.append(opc)
