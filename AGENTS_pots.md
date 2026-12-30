@@ -48,14 +48,19 @@ script.go (Go API) ↔ external/script/*.lua
 - **Use `git --no-optional-locks` for read-only git commands** (`status`, `diff`). Tools that can't delete files may otherwise leave a stale `.git/index.lock` that blocks commits.
 - **Set the git identity per command when committing from a Linux shell.** It can't see the Windows git config, so pass `GIT_AUTHOR_NAME=PotS GIT_AUTHOR_EMAIL=potsmugen@users.noreply.github.com GIT_COMMITTER_NAME=PotS GIT_COMMITTER_EMAIL=potsmugen@users.noreply.github.com` as environment variables. Don't change the git config.
 - **Suggest a commit title and description when a task is fully done.** Not after each step, only once the change is finished. Keep both short and plain. The description is 1-2 sentences that other contributors can follow without knowing the code: what changes and why, not which functions changed.
+- **Call a regression a regression.** Before describing a fix, check how the last release (e.g. `v1.0.0`) behaved. If it worked there, write "restore" or "again", not "now" or "accept".
+- **Keep separate fixes in separate commits**, even if one was found while working on the other.
+- **"Document that" means source comments** by default. Ask first if it could also mean `docs/pages/`.
 - **Record tangents instead of fixing them.** When you find a bug or cleanup outside the current task, add it to Future Work with the cause and where it is, and tell the user. Don't fix it in the same change unless asked.
 - **Refactors must make the code simpler and more robust.** The result should have less code, fewer special cases and fewer hidden dependencies, not more fields, parallel copies of state or extra steps. If a plan or request would make the code more complicated or fragile, say so and propose a simpler version instead of following it as written.
 
 ## Conventions
 
 - **Place new functions** at the end of their group, or right after the most similar function.
+- **Don't call a check only for its side effect.** If a function like `nextIsEqne` also changes something callers need, move that part to its own function with a name that says what it does.
 - **Comments are plain, short and helpful.** Very important. Say what a reader needs to know, in everyday words; cut reasons that restate the code or the notes.
 - **One sentence per comment line.** Split a long comment at sentence boundaries instead of joining sentences on one line, and don't break a sentence across lines.
+- **Line breaks in `docs/pages/` are layout.** Every line break shows on the wiki. Keep short sentences about the same point on one line, and start a new line for a separate point, like a special case or an exception.
 - **Describe Mugen's behavior, not its internal names.** Write "Mugen does X", not "like Mugen's Targets_Release". Those names come from a reconstruction, and readers can't look them up.
 - **Comment on what the code at that spot does or why**, not on the meaning of values defined elsewhere.
 - **Use the codebase's own terms** (e.g. attr, hitflag, Mugen syntax). Avoid vague words when a precise one exists.
