@@ -1401,45 +1401,53 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 		return nil
 	}
 
-	// Checks for "=" or "!=" after a trigger without consuming it
-	// In CNS this also removes any junk before the operator
-	nextIsEqne := func() bool {
-		*in = strings.TrimSpace(*in)
-		savedIn := *in
-		tok := c.tokenizer(in)
-		if tok == "=" || tok == "!=" {
-			*in = savedIn
-			return true
-		}
-		// ZSS rejects any incorrect token
+	// Removes any junk between a trigger and the following "=" or "!="
+	// Mugen ignores it in some triggers, e.g. "! =", "p2statetype ?= A" or "name(0) ="
+	// CNS does the same but prints a warning, while ZSS leaves it there to be rejected
+	// https://github.com/ikemen-engine/Ikemen-GO/issues/4206
+	// https://github.com/ikemen-engine/Ikemen-GO/issues/4318
+	skipEqneJunk := func() {
 		if c.zssMode || !sys.ignoreMostErrors {
-			*in = savedIn
-			return false
+			return
 		}
-		// CNS tolerates them but prints a warning
-		// Because Mugen ignores junk before the '=' in these triggers, e.g. "! =", "p2statetype ?= A" or "name(0) ="
-		// https://github.com/ikemen-engine/Ikemen-GO/issues/4206
-		// https://github.com/ikemen-engine/Ikemen-GO/issues/4318
-		depth := 0
-		for tok != "" && (depth > 0 || c.isOperator(tok) == 0) {
-			// Junk in parentheses is skipped as a whole, even if it has operators
+		savedIn := strings.TrimSpace(*in)
+		depth, afterOp := 0, false
+		for {
+			tok := c.tokenizer(in)
+			// The first "=" ends the junk, even in operators like ">="
+			if strings.HasSuffix(tok, "=") {
+				if tok != "!=" {
+					tok = "="
+				}
+				*in = tok + *in
+				if ignored := strings.TrimSpace(strings.TrimSuffix(savedIn, *in)); ignored != "" {
+					sys.appendToConsole(c.charWarn() + "Ignored '" + ignored + "' before '" + tok + "'")
+				}
+				return
+			}
+			// Outside brackets, an operator is only junk if the "=" comes right after it
+			// Otherwise it's a valid expression like "name + authorname"
+			if tok == "" || depth == 0 && (afterOp || c.isOperator(tok) < 0) {
+				*in = savedIn
+				return
+			}
+			afterOp = c.isOperator(tok) > 0
 			switch tok {
-			case "(":
+			case "(", "[":
 				depth++
-			case ")":
+			case ")", "]":
 				depth--
 			}
-			rest := *in
-			tok = c.tokenizer(in)
-			if tok == "=" || tok == "!=" {
-				ignored := strings.TrimSpace(strings.TrimSuffix(savedIn, rest))
-				sys.appendToConsole(c.charWarn() + "Ignored '" + ignored + "' before '" + tok + "'")
-				*in = rest
-				return true
-			}
 		}
+	}
+
+	// Checks for "=" or "!=" after a trigger without consuming it
+	nextIsEqne := func() bool {
+		skipEqneJunk()
+		savedIn := *in
+		tok := c.tokenizer(in)
 		*in = savedIn
-		return false
+		return tok == "=" || tok == "!="
 	}
 
 	// For moveType, stateType and such triggers
@@ -2041,8 +2049,8 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 	case "animtime":
 		out.append(OC_animtime)
 	case "authorname":
-		nextIsEqne() // Skips junk before the operator
 		out.append(OC_const_, OC_const_authorname)
+		skipEqneJunk()
 	case "backedge":
 		out.append(OC_backedge)
 	case "backedgebodydist":
@@ -3495,8 +3503,8 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 		case "p8name":
 			opc = OC_const_p8name
 		}
-		nextIsEqne() // Skips junk before the operator
 		out.append(OC_const_, opc)
+		skipEqneJunk()
 	case "numenemy":
 		out.append(OC_numenemy)
 	case "numexplod":
@@ -4362,13 +4370,13 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 		default:
 			return bvNone(), Error("Invalid StageVar argument: " + svname)
 		}
-		switch svname {
-		case "info.author", "info.displayname", "info.name":
-			nextIsEqne() // Skips junk before the operator
-		}
 		out.append(OC_const_)
 		out.append(opc)
 		out.append(args...)
+		switch svname {
+		case "info.author", "info.displayname", "info.name":
+			skipEqneJunk()
+		}
 	case "teammode":
 		pushSelf := func() { out.append(OC_teammode, 255) }
 		if err := flagTrigger(pushSelf, func(not bool) (bool, error) {
