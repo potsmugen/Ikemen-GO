@@ -138,6 +138,10 @@ let half = map(x) / 2;   # 2.5 in 1.0, 2 in 1.1
 let half = map(x) / 2.0; # 2.5
 ```
 
+## <a name="char_zss_assignments">ZSS Assignments</a>
+
+Fixed an old bug where standalone assignments like `map(x) := a || b;` only stored `a`. They now store the result of `a || b`. This applies to all logical and bitwise operators. Assignments inside larger expressions, like `if map(x) := a || b {`, haven't changed.
+
 # <a name="focallength">Focal Length</a>
 
 The default `focallength` is now 512 scaled to the localcoord, instead of always 2048. With a perspective `projection`, characters, explods, projectiles and stage backgrounds look the same as before at a 1280 wide localcoord, but the perspective gets stronger at smaller ones. To restore the 1.0 look, set `focallength = 2048`.

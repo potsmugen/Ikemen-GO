@@ -321,6 +321,10 @@ map(collection) := map(collection) + 1;
 ```
 Add `;` at the end of each assignment expression.
 
+**Nightly build only:** `map(x) := a || b;` stores the result of `a || b`. The stable build has an old bug where it only stores `a`, so use parentheses there: `map(x) := (a || b);`.
+
+This only applies when the line starts with the assignment. Anywhere else, like in `if map(x) := a || b {`, `:=` only takes `a`, like in Mugen.
+
 If you want to assign a variable to another character, specify the redirect to that character/helper as usual.
 
 Example: CNS
