@@ -163,6 +163,11 @@ script.go (Go API) ↔ external/script/*.lua
   - The filter is set at upload, and `[BGDef]` loads the model before `[Model]` is read (`src/stage.go`). Read the parameter first and pass it to the loader.
   - Motifs, storyboards and Lua share the loader and would keep the model's filters.
   - Open: the name (suggested: `texturefilter = model`, `closest` or `bilinear`), and whether it also covers normal and roughness maps (suggested: yes, to keep it simple).
+- **3D model animation leftovers in `src/model.go`.** Older bugs found while reviewing the animated texture fixes, by reading the code, not tested.
+  1. In `step()`, a channel whose last key comes before the end of the animation keeps going instead of holding that key. `prevIndex` stays 0 past the last key, so the first two keys are extrapolated (`STEP` goes back to the first key). Happens when channels in one animation have different lengths. Fix: return the last key's value.
+  2. `reset()` restores `enabled` but not the animated values. An animation that starts disabled and is turned on by a BGCtrl stays at its last values after a stage reset. Fix: call `target.rest()` for each channel, and set `transformChanged` on animated nodes, which `toggle(false)` also misses.
+  3. `STEP` keys show one tick late, because the key search uses `<=`. The last key of an animation that ends is never shown.
+  4. An invalid model whose animation data is too short for its target still crashes in `step()`. Checking the size in `loadglTFModel` would turn it into a load error.
 
 ## Default AI (ai.zss, in progress)
 
