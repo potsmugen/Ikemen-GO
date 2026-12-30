@@ -33,6 +33,7 @@ type CharCompiler struct {
 	zssMode          bool
 	currentFile      string
 	unescape         bool // String literals in format strings read escape sequences like \n
+	assignWholeLine  bool // If the next value is an assignment, it takes the whole line
 }
 
 func inputTimeButtonOpCode(key CommandKey) OpCode {
@@ -1316,6 +1317,10 @@ func (c *CharCompiler) parseOldAnimElemStyle(in *string, name string) (int32, er
 func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 	rd bool) (BytecodeValue, error) {
 	c.reverseOrder, c.norange = true, false
+	// Only for standalone ZSS assignments, and only the one that starts the line
+	// Everything else follows Mugen's operator precedence
+	assignWholeLine := c.assignWholeLine
+	c.assignWholeLine = false
 	bv := c.number(c.token)
 	if !bv.IsNone() {
 		c.token = c.tokenizer(in)
@@ -1334,7 +1339,7 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 		if set {
 			c.token = c.tokenizer(in)
 			var be2 BytecodeExp
-			bv2, err := c.expEqne(&be2, in)
+			bv2, err := c.assignedValue(&be2, in, assignWholeLine)
 			if err != nil {
 				return err
 			}
@@ -1645,6 +1650,7 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 			}
 		}
 		c.token = c.tokenizer(in)
+		c.assignWholeLine = assignWholeLine
 		if bv2, err = c.expValue(&be2, in, true); err != nil {
 			return bvNone(), err
 		}
@@ -1722,6 +1728,7 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 			}
 		}
 		c.token = c.tokenizer(in)
+		c.assignWholeLine = assignWholeLine
 		if bv2, err = c.expValue(&be2, in, true); err != nil {
 			return bvNone(), err
 		}
@@ -1780,6 +1787,7 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 			}
 		}
 		c.token = c.tokenizer(in)
+		c.assignWholeLine = assignWholeLine
 		if bv2, err = c.expValue(&be2, in, true); err != nil {
 			return bvNone(), err
 		}
@@ -5395,7 +5403,7 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 		// Map assignment with := operator
 		if c.token == ":=" {
 			c.token = c.tokenizer(in)
-			bv2, err := c.expEqne(&be2, in)
+			bv2, err := c.assignedValue(&be2, in, assignWholeLine)
 			if err != nil {
 				return bvNone(), err
 			}
@@ -6277,6 +6285,16 @@ func (c *CharCompiler) expBoolOr(out *BytecodeExp, in *string) (BytecodeValue, e
 		}
 	}
 	return bv, nil
+}
+
+// Reads the value after :=
+// Like in Mugen, the value normally ends before operators such as && and ||
+// In ZSS statements like "map(x) := a || b;" it's the whole right side instead
+func (c *CharCompiler) assignedValue(out *BytecodeExp, in *string, wholeLine bool) (BytecodeValue, error) {
+	if wholeLine {
+		return c.expBoolOr(out, in)
+	}
+	return c.expEqne(out, in)
 }
 
 func (c *CharCompiler) typedExp(ef expFunc, in *string,
@@ -8638,9 +8656,13 @@ func (c *CharCompiler) stateBlock(line *string, bl *StateBlock, root bool,
 					if err := c.callAssign(targets, call, ctrls, numVars); err != nil {
 						return err
 					}
-				} else if stex, err := c.fullExpression(&expr, VT_Undefined); err != nil {
-					return err
 				} else {
+					c.assignWholeLine = true
+					stex, err := c.fullExpression(&expr, VT_Undefined)
+					c.assignWholeLine = false
+					if err != nil {
+						return err
+					}
 					*ctrls = append(*ctrls, StateExpr(stex))
 				}
 				c.token = otk
