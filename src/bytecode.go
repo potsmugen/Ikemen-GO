@@ -1500,6 +1500,12 @@ func BytecodeBool(b bool) BytecodeValue {
 	return BytecodeValue{VT_Bool, float64(Btoi(b))}
 }
 
+// Returned by triggers like P2Name when the player doesn't exist
+// It reads as empty text but never equals anything, not even ""
+func bytecodeNoText() BytecodeValue {
+	return BytecodeValue{VT_String, -1}
+}
+
 // Stores case-sensitive string in the pool and returns a value pointing to it, valid until the next tick
 func BytecodeString(s string) BytecodeValue {
 	idx := sys.stringPool[sys.workingState.playerNo].AddRuntime(s)
@@ -2035,12 +2041,17 @@ func (BytecodeExp) eq(v1 *BytecodeValue, v2 BytecodeValue) {
 	//}
 	// A string only equals another string with the same text
 	if v1.vtype == VT_String || v2.vtype == VT_String {
+		// Undefined usually comes from a failed redirect, which makes the whole comparison undefined
+		if v1.IsUndefined() || v2.IsUndefined() {
+			*v1 = BytecodeUndefined()
+			return
+		}
 		if v1.vtype != VT_String || v2.vtype != VT_String {
 			v1.SetB(false)
 			return
 		}
 		// Compare case-insensitively, like Mugen did
-		v1.SetB(v1.toLowS() == v2.toLowS())
+		v1.SetB(v1.toLowS() == v2.toLowS() && *v1 != bytecodeNoText() && v2 != bytecodeNoText())
 		return
 	}
 	if v1.vtype != VT_None && v2.vtype != VT_None && (v1.vtype == VT_Float || v2.vtype == VT_Float) {
@@ -2056,11 +2067,15 @@ func (BytecodeExp) ne(v1 *BytecodeValue, v2 BytecodeValue) {
 	//	return
 	//}
 	if v1.vtype == VT_String || v2.vtype == VT_String {
+		if v1.IsUndefined() || v2.IsUndefined() {
+			*v1 = BytecodeUndefined()
+			return
+		}
 		if v1.vtype != VT_String || v2.vtype != VT_String {
 			v1.SetB(true)
 			return
 		}
-		v1.SetB(v1.toLowS() != v2.toLowS())
+		v1.SetB(v1.toLowS() != v2.toLowS() || *v1 == bytecodeNoText() || v2 == bytecodeNoText())
 		return
 	}
 	if v1.vtype != VT_None && v2.vtype != VT_None && (v1.vtype == VT_Float || v2.vtype == VT_Float) {
@@ -3304,47 +3319,48 @@ func (be BytecodeExp) run_const(c *Char, i *int, oc *Char) {
 		sys.bcStack.PushS(c.gi().name)
 	case OC_const_p2name:
 		// In Mugen, these return true or false. Never undefined
-		// In Ikemen, this works right now because undefined vs string always compares as false in eq/ne
+		// In Mugen, "p2name != x" is true when there's no P2, but "enemynear(1), name != x" is false when there's no such enemy
+		// So these return empty text for a missing player, because undefined is what a failed redirect returns
 		if p2 := c.p2(); p2 != nil {
 			sys.bcStack.PushS(p2.gi().name)
 		} else {
-			sys.bcStack.Push(BytecodeUndefined())
+			sys.bcStack.Push(bytecodeNoText())
 		}
 	case OC_const_p3name:
 		if p3 := c.partner(0, false); p3 != nil {
 			sys.bcStack.PushS(p3.gi().name)
 		} else {
-			sys.bcStack.Push(BytecodeUndefined())
+			sys.bcStack.Push(bytecodeNoText())
 		}
 	case OC_const_p4name:
 		if p4 := sys.charList.enemyNear(c, 1, true); p4 != nil {
 			sys.bcStack.PushS(p4.gi().name)
 		} else {
-			sys.bcStack.Push(BytecodeUndefined())
+			sys.bcStack.Push(bytecodeNoText())
 		}
 	case OC_const_p5name:
 		if p5 := c.partner(1, false); p5 != nil {
 			sys.bcStack.PushS(p5.gi().name)
 		} else {
-			sys.bcStack.Push(BytecodeUndefined())
+			sys.bcStack.Push(bytecodeNoText())
 		}
 	case OC_const_p6name:
 		if p6 := sys.charList.enemyNear(c, 2, true); p6 != nil {
 			sys.bcStack.PushS(p6.gi().name)
 		} else {
-			sys.bcStack.Push(BytecodeUndefined())
+			sys.bcStack.Push(bytecodeNoText())
 		}
 	case OC_const_p7name:
 		if p7 := c.partner(2, false); p7 != nil {
 			sys.bcStack.PushS(p7.gi().name)
 		} else {
-			sys.bcStack.Push(BytecodeUndefined())
+			sys.bcStack.Push(bytecodeNoText())
 		}
 	case OC_const_p8name:
 		if p8 := sys.charList.enemyNear(c, 3, true); p8 != nil {
 			sys.bcStack.PushS(p8.gi().name)
 		} else {
-			sys.bcStack.Push(BytecodeUndefined())
+			sys.bcStack.Push(bytecodeNoText())
 		}
 	// StageVar
 	case OC_const_stagevar_info_author:
@@ -3994,10 +4010,11 @@ func (be BytecodeExp) run_ex(c *Char, i *int, oc *Char) {
 	case OC_ex_helperindexexist:
 		*sys.bcStack.Top() = c.helperIndexExist(*sys.bcStack.Top())
 	case OC_ex_helpername:
+		// Empty instead of undefined, so "helpername != x" is true for a player that isn't a helper
 		if c.helperIndex != 0 {
 			sys.bcStack.PushS(c.name)
 		} else {
-			sys.bcStack.Push(BytecodeUndefined())
+			sys.bcStack.PushS("")
 		}
 	case OC_ex_hitoverridden:
 		sys.bcStack.PushB(c.hoverIdx >= 0)
