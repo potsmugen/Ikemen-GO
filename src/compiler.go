@@ -34,6 +34,7 @@ type CharCompiler struct {
 	currentFile      string
 	unescape         bool // String literals in format strings read escape sequences like \n
 	assignWholeLine  bool // If the next value is an assignment, it takes the whole line
+	startsCondition  bool // The next value is the first one in a condition or after && or ||
 }
 
 func inputTimeButtonOpCode(key CommandKey) OpCode {
@@ -1321,6 +1322,8 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 	// Everything else follows Mugen's operator precedence
 	assignWholeLine := c.assignWholeLine
 	c.assignWholeLine = false
+	startsCondition := c.startsCondition
+	c.startsCondition = false
 	bv := c.number(c.token)
 	if !bv.IsNone() {
 		c.token = c.tokenizer(in)
@@ -1406,30 +1409,65 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 		return nil
 	}
 
-	// Checks for "=" or "!=" after a trigger without consuming it
-	nextIsEqne := func() bool {
-		savedIn := *in
-		defer func() { *in = savedIn }()
-		tok := c.tokenizer(in)
-		if tok == "=" || tok == "!=" {
-			return true
-		}
-		// ZSS rejects any incorrect token
+	// Removes any junk between a trigger and the following "=" or "!="
+	// Mugen ignores it in some triggers, e.g. "! =", "p2statetype ?= A" or "name(0) ="
+	// CNS does the same but prints a warning, while ZSS leaves it there to be rejected
+	// https://github.com/ikemen-engine/Ikemen-GO/issues/4206
+	// https://github.com/ikemen-engine/Ikemen-GO/issues/4318
+	// takesText is for triggers compared with quoted text. The others take plain words like S
+	skipEqneJunk := func(takesText bool) {
 		if c.zssMode || !sys.ignoreMostErrors {
-			return false
+			return
 		}
-		// CNS tolerates them but prints a warning
-		// Because Mugen ignores junk before the '=' in these triggers, e.g. "! =" or "p2statetype ?= A"
-		// https://github.com/ikemen-engine/Ikemen-GO/issues/4206
-		ignored := tok
-		for c.isOperator(tok) == 0 {
-			tok = c.tokenizer(in)
-			if tok == "=" || tok == "!=" {
+		savedIn := strings.TrimSpace(*in)
+		first := ""
+		for i := 0; ; i++ {
+			tok := c.tokenizer(in)
+			// The first "=" ends the junk, even in operators like ">="
+			if strings.HasSuffix(tok, "=") {
+				if tok != "!=" {
+					tok = "="
+				}
+				value := *in
+				*in = tok + *in
+				ignored := strings.TrimSpace(strings.TrimSuffix(savedIn, *in))
+				if ignored == "" {
+					return
+				}
+				// If the value isn't valid for this trigger, the "=" belongs to something else, like in "name || time = 5"
+				value = c.tokenizer(&value)
+				_, isTrigger := triggerMap[value]
+				isWord := !isTrigger && value != "" && value[0] >= 'a' && value[0] <= 'z'
+				if takesText && value != "\"" || !takesText && !isWord {
+					*in = savedIn
+					return
+				}
 				sys.appendToConsole(c.charWarn() + "Ignored '" + ignored + "' before '" + tok + "'")
-				return true
+				return
+			}
+			if i == 0 {
+				first = tok
+			}
+			// These make sense after a string, like in "name + authorname" or "params = name, time"
+			// Other operators only do if the string is a value, like in "p2name = name && ctrl"
+			// After anything else, everything up to the "=" is junk, e.g. "statetype S || statetype = C"
+			// A ")" is only junk in "statetype) = S", because "(name) = "x"" is valid
+			closes := first == ")" || first == "]"
+			if tok == "" || closes && (takesText || i > 0) || i > 0 && (first == "+" || first == "," ||
+				!startsCondition && c.isOperator(first) != 0) {
+				*in = savedIn
+				return
 			}
 		}
-		return false
+	}
+
+	// Checks for "=" or "!=" after a trigger without consuming it
+	nextIsEqne := func() bool {
+		skipEqneJunk(false)
+		savedIn := *in
+		tok := c.tokenizer(in)
+		*in = savedIn
+		return tok == "=" || tok == "!="
 	}
 
 	// For moveType, stateType and such triggers
@@ -1651,6 +1689,7 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 		}
 		c.token = c.tokenizer(in)
 		c.assignWholeLine = assignWholeLine
+		c.startsCondition = startsCondition
 		if bv2, err = c.expValue(&be2, in, true); err != nil {
 			return bvNone(), err
 		}
@@ -1729,6 +1768,7 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 		}
 		c.token = c.tokenizer(in)
 		c.assignWholeLine = assignWholeLine
+		c.startsCondition = startsCondition
 		if bv2, err = c.expValue(&be2, in, true); err != nil {
 			return bvNone(), err
 		}
@@ -1788,6 +1828,7 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 		}
 		c.token = c.tokenizer(in)
 		c.assignWholeLine = assignWholeLine
+		c.startsCondition = startsCondition
 		if bv2, err = c.expValue(&be2, in, true); err != nil {
 			return bvNone(), err
 		}
@@ -1840,6 +1881,7 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 		return bv, nil
 	case "!":
 		c.token = c.tokenizer(in)
+		c.startsCondition = startsCondition
 		if bv, err = c.expValue(&be1, in, false); err != nil {
 			return bvNone(), err
 		}
@@ -2035,6 +2077,7 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 		out.append(OC_animtime)
 	case "authorname":
 		out.append(OC_const_, OC_const_authorname)
+		skipEqneJunk(true)
 	case "backedge":
 		out.append(OC_backedge)
 	case "backedgebodydist":
@@ -3488,6 +3531,7 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 			opc = OC_const_p8name
 		}
 		out.append(OC_const_, opc)
+		skipEqneJunk(true)
 	case "numenemy":
 		out.append(OC_numenemy)
 	case "numexplod":
@@ -4356,6 +4400,10 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 		out.append(OC_const_)
 		out.append(opc)
 		out.append(args...)
+		switch svname {
+		case "info.author", "info.displayname", "info.name":
+			skipEqneJunk(true)
+		}
 	case "teammode":
 		pushSelf := func() { out.append(OC_teammode, 255) }
 		if err := flagTrigger(pushSelf, func(not bool) (bool, error) {
@@ -6203,6 +6251,7 @@ func (c *CharCompiler) expOr(out *BytecodeExp, in *string) (BytecodeValue, error
 }
 
 func (c *CharCompiler) expBoolAnd(out *BytecodeExp, in *string) (BytecodeValue, error) {
+	c.startsCondition = true
 	if c.block != nil {
 		return c.expOneOp(out, in, c.expOr, "&&", out.bland, OC_bland)
 	}
