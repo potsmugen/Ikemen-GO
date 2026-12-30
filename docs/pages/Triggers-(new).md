@@ -1223,6 +1223,7 @@ trigger1 = HelperName = "Fireball"
 ### <a name="new_helpername_string">String return</a> (nightly build only)
 
 `HelperName` can now return a string directly instead of requiring a comparison.
+If the player is not a helper, it returns an empty string.
 
 ```go
 displayToClipboard{text: "The helper name is %s"; params: helperName}
@@ -2052,6 +2053,8 @@ trigger1 = P5Name = "Kumquat"
 ### <a name="new_pxname_string">String return</a> (nightly build only)
 
 `P5Name` can now return a string directly instead of requiring a comparison.
+If there is no such player, it returns an empty string.
+The same applies to `P6Name`, `P7Name` and `P8Name`.
 
 ```go
 displayToClipboard{text: "The team member's name is %s"; params: p5Name}

@@ -2035,6 +2035,11 @@ func (BytecodeExp) eq(v1 *BytecodeValue, v2 BytecodeValue) {
 	//}
 	// A string only equals another string with the same text
 	if v1.vtype == VT_String || v2.vtype == VT_String {
+		// Undefined usually comes from a failed redirect, which makes the whole comparison undefined
+		if v1.IsUndefined() || v2.IsUndefined() {
+			*v1 = BytecodeUndefined()
+			return
+		}
 		if v1.vtype != VT_String || v2.vtype != VT_String {
 			v1.SetB(false)
 			return
@@ -2056,6 +2061,10 @@ func (BytecodeExp) ne(v1 *BytecodeValue, v2 BytecodeValue) {
 	//	return
 	//}
 	if v1.vtype == VT_String || v2.vtype == VT_String {
+		if v1.IsUndefined() || v2.IsUndefined() {
+			*v1 = BytecodeUndefined()
+			return
+		}
 		if v1.vtype != VT_String || v2.vtype != VT_String {
 			v1.SetB(true)
 			return
@@ -3304,47 +3313,48 @@ func (be BytecodeExp) run_const(c *Char, i *int, oc *Char) {
 		sys.bcStack.PushS(c.gi().name)
 	case OC_const_p2name:
 		// In Mugen, these return true or false. Never undefined
-		// In Ikemen, this works right now because undefined vs string always compares as false in eq/ne
+		// In Mugen, "p2name != x" is true when there's no P2, but "enemynear(1), name != x" is false when there's no such enemy
+		// So these return an empty string for a missing player, because undefined is what a failed redirect returns
 		if p2 := c.p2(); p2 != nil {
 			sys.bcStack.PushS(p2.gi().name)
 		} else {
-			sys.bcStack.Push(BytecodeUndefined())
+			sys.bcStack.PushS("")
 		}
 	case OC_const_p3name:
 		if p3 := c.partner(0, false); p3 != nil {
 			sys.bcStack.PushS(p3.gi().name)
 		} else {
-			sys.bcStack.Push(BytecodeUndefined())
+			sys.bcStack.PushS("")
 		}
 	case OC_const_p4name:
 		if p4 := sys.charList.enemyNear(c, 1, true); p4 != nil {
 			sys.bcStack.PushS(p4.gi().name)
 		} else {
-			sys.bcStack.Push(BytecodeUndefined())
+			sys.bcStack.PushS("")
 		}
 	case OC_const_p5name:
 		if p5 := c.partner(1, false); p5 != nil {
 			sys.bcStack.PushS(p5.gi().name)
 		} else {
-			sys.bcStack.Push(BytecodeUndefined())
+			sys.bcStack.PushS("")
 		}
 	case OC_const_p6name:
 		if p6 := sys.charList.enemyNear(c, 2, true); p6 != nil {
 			sys.bcStack.PushS(p6.gi().name)
 		} else {
-			sys.bcStack.Push(BytecodeUndefined())
+			sys.bcStack.PushS("")
 		}
 	case OC_const_p7name:
 		if p7 := c.partner(2, false); p7 != nil {
 			sys.bcStack.PushS(p7.gi().name)
 		} else {
-			sys.bcStack.Push(BytecodeUndefined())
+			sys.bcStack.PushS("")
 		}
 	case OC_const_p8name:
 		if p8 := sys.charList.enemyNear(c, 3, true); p8 != nil {
 			sys.bcStack.PushS(p8.gi().name)
 		} else {
-			sys.bcStack.Push(BytecodeUndefined())
+			sys.bcStack.PushS("")
 		}
 	// StageVar
 	case OC_const_stagevar_info_author:
@@ -3994,10 +4004,11 @@ func (be BytecodeExp) run_ex(c *Char, i *int, oc *Char) {
 	case OC_ex_helperindexexist:
 		*sys.bcStack.Top() = c.helperIndexExist(*sys.bcStack.Top())
 	case OC_ex_helpername:
+		// Empty instead of undefined for the same reason as P2Name
 		if c.helperIndex != 0 {
 			sys.bcStack.PushS(c.name)
 		} else {
-			sys.bcStack.Push(BytecodeUndefined())
+			sys.bcStack.PushS("")
 		}
 	case OC_ex_hitoverridden:
 		sys.bcStack.PushB(c.hoverIdx >= 0)

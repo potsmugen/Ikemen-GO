@@ -377,6 +377,7 @@ displayToClipboard{text: "The opponent's move type is %s"; params: P2MoveType}
 ## <a name="changed_p2name">P2Name</a> (nightly build only)
 
 `P2Name` can now return a string directly instead of requiring a comparison.
+If there is no such opponent, it returns an empty string.
 
 ```go
 displayToClipboard{text: "The opponent's name is %s"; params: P2Name}
@@ -395,6 +396,7 @@ displayToClipboard{text: "The opponent's state type is %s"; params: P2StateType}
 ## <a name="changed_p3name">P3Name</a> (nightly build only)
 
 `P3Name` can now return a string directly instead of requiring a comparison.
+If there is no such teammate, it returns an empty string.
 
 ```go
 displayToClipboard{text: "The teammate's name is %s"; params: P3Name}
@@ -403,6 +405,7 @@ displayToClipboard{text: "The teammate's name is %s"; params: P3Name}
 ## <a name="changed_p4name">P4Name</a> (nightly build only)
 
 `P4Name` can now return a string directly instead of requiring a comparison.
+If there is no such opponent, it returns an empty string.
 
 ```go
 displayToClipboard{text: "The opponent's name is %s"; params: P4Name}
