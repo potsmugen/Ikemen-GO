@@ -1490,8 +1490,13 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 				return nil
 			}
 			pushSelf()
+			// Quoted text ends the comparison, like in textComparison
+			rhs := c.expGrls
+			if c.token == "\"" {
+				rhs = c.expText
+			}
 			var be2 BytecodeExp
-			bv2, err := c.expGrls(&be2, in)
+			bv2, err := rhs(&be2, in)
 			if err != nil {
 				return err
 			}
@@ -1845,7 +1850,7 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 			}
 		} else {
 			c.token = c.tokenizer(in)
-			if bv, err = c.expValue(&be1, in, false); err != nil {
+			if bv, err = c.expTextEqne(&be1, in); err != nil {
 				return bvNone(), err
 			}
 			if bv.IsNone() && len(be1) == 0 {
@@ -1865,7 +1870,7 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 		}
 	case "~":
 		c.token = c.tokenizer(in)
-		if bv, err = c.expValue(&be1, in, false); err != nil {
+		if bv, err = c.expTextEqne(&be1, in); err != nil {
 			return bvNone(), err
 		}
 		if bv.IsNone() {
@@ -1882,7 +1887,7 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 	case "!":
 		c.token = c.tokenizer(in)
 		c.startsCondition = startsCondition
-		if bv, err = c.expValue(&be1, in, false); err != nil {
+		if bv, err = c.expTextEqne(&be1, in); err != nil {
 			return bvNone(), err
 		}
 		if bv.IsNone() {
@@ -5907,8 +5912,41 @@ func (c *CharCompiler) contiguousOperator(in *string) error {
 	return nil
 }
 
+// Like in Mugen, comparing with quoted text goes before any other operator
+// '!name = "x"' means '!(name = "x")' and 'time * name = "x"' means 'time * (name = "x")'
+// Characters write 'name = "x" + enemy, name = ...' expecting the comparison to end at the text
+func (c *CharCompiler) textComparison(out *BytecodeExp, in *string, bv *BytecodeValue) error {
+	if c.token != "=" && c.token != "!=" || !strings.HasPrefix(strings.TrimSpace(*in), "\"") {
+		return nil
+	}
+	opf, opc := out.eq, OC_eq
+	if c.token == "!=" {
+		opf, opc = out.ne, OC_ne
+	}
+	c.token = c.tokenizer(in)
+	return c.expOneOpSub(out, in, bv, c.expText, opf, opc)
+}
+
+// Reads a value and the quoted text it's compared with, if any
+func (c *CharCompiler) expTextEqne(out *BytecodeExp, in *string) (BytecodeValue, error) {
+	bv, err := c.expText(out, in)
+	if err != nil {
+		return bvNone(), err
+	}
+	if err := c.textComparison(out, in, &bv); err != nil {
+		return bvNone(), err
+	}
+	return bv, nil
+}
+
+// Reads either side of a comparison with quoted text
+// TODO: Join text with ".." here, so that it goes before the comparison
+func (c *CharCompiler) expText(out *BytecodeExp, in *string) (BytecodeValue, error) {
+	return c.expValue(out, in, false)
+}
+
 func (c *CharCompiler) expPostNot(out *BytecodeExp, in *string) (BytecodeValue, error) {
-	bv, err := c.expValue(out, in, false)
+	bv, err := c.expTextEqne(out, in)
 	if err != nil {
 		return bvNone(), err
 	}
