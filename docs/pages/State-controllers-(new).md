@@ -55,6 +55,10 @@ TODO: list of sctrls that can't be redirected.
 
 Any parameter that takes a string can join strings with `+`. Adding a string and a number gives Undefined and prints a warning, so use [String](Triggers-(new).md#new_string) to convert numbers first.
 
+Comparisons with quoted text are evaluated before `+`, like in Mugen. `Name = "x" + Time` means `(Name = "x") + Time`, and `200 + Name = "x"` means `200 + (Name = "x")`.
+This is why patterns like `(Enemy, Name = "A" + Enemy, Name = "B") < 2` compare each name separately instead of joining.
+To join text before a comparison, wrap the join in parentheses, like `Name = ("x" + AuthorName)` or `(Map(Title) + Name) = "ab"`.
+
 **Example:**
 ```ini
 [State Test]
