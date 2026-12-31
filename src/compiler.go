@@ -3139,17 +3139,27 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 			return bvNone(), err
 		}
 	case "hitdefattr":
-		savedIn := *in
-		peekTok := c.tokenizer(in)
-		*in = savedIn
-		isEqne := peekTok == "=" || peekTok == "!="
+		isEqne := nextIsEqne()
 
 		// Mugen tolerated a lot of malformed expressions for this trigger
-		allowWrongHDA := !c.zssMode && sys.ignoreMostErrors &&
-			peekTok != "" && peekTok != ")" && peekTok != "," && c.isOperator(peekTok) == 0
+		allowWrongHDA := false
+		if !isEqne && !c.zssMode && sys.ignoreMostErrors {
+			savedIn := *in
+			tok := c.tokenizer(in)
+			if op := c.isOperator(tok); op == 0 || startsCondition && op > 0 && tok != "+" {
+				allowWrongHDA = true
+			} else {
+				// "HitDefAttr, SC, NA" is a malformed comparison, but "HitDefAttr, Time" is two parameters
+				// https://github.com/ikemen-engine/Ikemen-GO/issues/4318
+				next := c.tokenizer(in)
+				_, err := attrMask("S,"+next, true, nil) // Checks for attack types like NA
+				allowWrongHDA = err == nil || next != "\"" && isAttrLiteral(next)
+			}
+			*in = savedIn
+		}
 
 		if isEqne || allowWrongHDA {
-			// Case 1: valid comparison. Expressions are only tried when the operator is really there
+			// Case 1: valid comparison. String expressions are only tried if there is an "="
 			attr, stringExp, not, err := parseAttrComparison(isEqne, !c.zssMode && sys.ignoreMostErrors)
 			if err == nil {
 				emitAttrOrHitFlagTest(attr, stringExp, not, OC_hitdefattr)
