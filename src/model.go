@@ -2342,6 +2342,30 @@ func drawNodeShadow(mdl *Model, scene *Scene, n *Node, camOffset [3]float32, dra
 		if color[3] == 0 && mat.alphaMode == AlphaModeBlend {
 			continue
 		}
+
+		// Find the lights that can see the mesh first, so hidden meshes skip the setup below
+		visibleLights := make([]int, 0, 4)
+		for i := 0; i < numLights; i++ {
+			// Animated meshes can leave their bounding box, so they are never culled
+			if n.skin != nil || p.morphTargetCount > 0 {
+				visibleLights = append(visibleLights, i)
+				continue
+			}
+			faces := 1
+			if lightTypes[i] == PointLight {
+				faces = 6
+			}
+			for j := 0; j < faces; j++ {
+				if !isCulled(viewProjMatrices[i*6+j].Mul4(n.worldTransform), p.boundingBox) {
+					visibleLights = append(visibleLights, i)
+					break
+				}
+			}
+		}
+		if len(visibleLights) == 0 {
+			continue
+		}
+
 		gfx.setShadowMapPipeline(mdl.materials[*p.materialIndex].doubleSided, reverseCull, p.useUV, p.useNormal, p.useTangent, p.useVertexColor, p.useJoint0, p.useJoint1, p.numVertices, p.vertexBufferOffset)
 
 		gfx.SetShadowMapUniformMatrix("model", n.worldTransform[:])
@@ -2376,30 +2400,10 @@ func drawNodeShadow(mdl *Model, scene *Scene, n *Node, camOffset [3]float32, dra
 			gfx.SetShadowMapUniformI("useTexture", 0)
 		}
 		gfx.SetShadowMapUniformMatrix3("texTransform", mat.textureTransform[:])
-		for i := 0; i < numLights; i++ {
-			// Animated meshes can leave their bounding box, so they are never culled
-			culled := n.skin == nil && p.morphTargetCount == 0
-			if n.skin == nil && p.morphTargetCount == 0 {
-				if lightTypes[i] == PointLight {
-					for j := 0; j < 6; j++ {
-						if !isCulled(viewProjMatrices[i*6+j].Mul4(n.worldTransform), p.boundingBox) {
-							culled = false
-							break
-						}
-					}
-				} else {
-					if isCulled(viewProjMatrices[i*6].Mul4(n.worldTransform), p.boundingBox) {
-						continue
-					} else {
-						culled = false
-					}
-				}
-			}
-			if culled == false {
-				gfx.SetShadowMapUniformI("layerOffset", i*6)
-				gfx.SetShadowMapUniformI("lightIndex", i+lightIndex)
-				gfx.RenderShadowMapElements(mode, int(p.numIndices), int(p.elementBufferOffset))
-			}
+		for _, i := range visibleLights {
+			gfx.SetShadowMapUniformI("layerOffset", i*6)
+			gfx.SetShadowMapUniformI("lightIndex", i+lightIndex)
+			gfx.RenderShadowMapElements(mode, int(p.numIndices), int(p.elementBufferOffset))
 		}
 	}
 }
