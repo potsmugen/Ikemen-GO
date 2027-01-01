@@ -724,7 +724,7 @@ func (r *Renderer_GL33) InitModelShader() error {
 			"lights[0].type", "lights[1].type", "lights[2].type", "lights[3].type", "lights[0].position", "lights[1].position", "lights[2].position", "lights[3].position",
 			"lights[0].shadowMapFar", "lights[1].shadowMapFar", "lights[2].shadowMapFar", "lights[3].shadowMapFar", "lights[0].shadowPCFStrength", "lights[1].shadowPCFStrength", "lights[2].shadowPCFStrength", "lights[3].shadowPCFStrength",
 			"numJoints", "morphTargetWeight", "morphTargetOffset", "morphTargetTextureDimension",
-			"numTargets", "numVertices", "enableAlpha", "alphaThreshold", "baseColorFactor", "useTexture", "texTransform", "layerOffset", "lightIndex")
+			"numTargets", "numVertices", "enableAlpha", "alphaThreshold", "baseColorFactor", "useTexture", "texTransform", "lightIndex")
 
 		r.shadowMapShader.RegisterTextures("morphTargetValues", "jointMatrices", "tex")
 	}

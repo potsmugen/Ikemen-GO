@@ -3,8 +3,6 @@
 	precision highp int;
 #endif
 layout(triangle_strip, max_vertices = 18) out;
-uniform int layerOffset;
-#define LAYER_OFFSET layerOffset
 layout(triangles) in;
 
 in float vColorIn[];
@@ -52,7 +50,7 @@ void main() {
 		{
 			for(int i = 0; i < 3; ++i) // for each triangle vertex
 			{
-				gl_Layer = LAYER_OFFSET+face; // built-in variable that specifies to which face we render.
+				gl_Layer = lightIndex*6+face; // built-in variable that specifies to which face we render.
 				FragPos = FragPosIn[i];
 				texcoord = texcoordIn[i];
 				vColor = vColorIn[i];
@@ -64,7 +62,7 @@ void main() {
 	}else if(lights[lightIndex].type != LightType_None){
 		for(int i = 0; i < 3; ++i) // for each triangle vertex
 		{
-			gl_Layer = LAYER_OFFSET;
+			gl_Layer = lightIndex*6;
 			FragPos = FragPosIn[i];
 			texcoord = texcoordIn[i];
 			vColor = vColorIn[i];
