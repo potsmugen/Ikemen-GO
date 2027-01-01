@@ -1390,35 +1390,49 @@ func (r *Renderer_GL33) Await() {
 }
 
 func (r *Renderer_GL33) MapBlendEquation(i BlendEquation) uint32 {
-	var BlendEquationLUT = map[BlendEquation]uint32{
-		BlendAdd:             gl.FUNC_ADD,
-		BlendReverseSubtract: gl.FUNC_REVERSE_SUBTRACT,
+	switch i {
+	case BlendAdd:
+		return gl.FUNC_ADD
+	case BlendReverseSubtract:
+		return gl.FUNC_REVERSE_SUBTRACT
 	}
-	return BlendEquationLUT[i]
+	return 0
 }
 
 func (r *Renderer_GL33) MapBlendFunction(i BlendFunc) uint32 {
-	var BlendFunctionLUT = map[BlendFunc]uint32{
-		BlendOne:              gl.ONE,
-		BlendZero:             gl.ZERO,
-		BlendSrcAlpha:         gl.SRC_ALPHA,
-		BlendOneMinusSrcAlpha: gl.ONE_MINUS_SRC_ALPHA,
-		BlendOneMinusDstColor: gl.ONE_MINUS_DST_COLOR,
-		BlendDstColor:         gl.DST_COLOR,
+	switch i {
+	case BlendOne:
+		return gl.ONE
+	case BlendZero:
+		return gl.ZERO
+	case BlendSrcAlpha:
+		return gl.SRC_ALPHA
+	case BlendOneMinusSrcAlpha:
+		return gl.ONE_MINUS_SRC_ALPHA
+	case BlendOneMinusDstColor:
+		return gl.ONE_MINUS_DST_COLOR
+	case BlendDstColor:
+		return gl.DST_COLOR
 	}
-	return BlendFunctionLUT[i]
+	return 0
 }
 
 func (r *Renderer_GL33) MapPrimitiveMode(i PrimitiveMode) uint32 {
-	var PrimitiveModeLUT = map[PrimitiveMode]uint32{
-		LINES:          gl.LINES,
-		LINE_LOOP:      gl.LINE_LOOP,
-		LINE_STRIP:     gl.LINE_STRIP,
-		TRIANGLES:      gl.TRIANGLES,
-		TRIANGLE_STRIP: gl.TRIANGLE_STRIP,
-		TRIANGLE_FAN:   gl.TRIANGLE_FAN,
+	switch i {
+	case LINES:
+		return gl.LINES
+	case LINE_LOOP:
+		return gl.LINE_LOOP
+	case LINE_STRIP:
+		return gl.LINE_STRIP
+	case TRIANGLES:
+		return gl.TRIANGLES
+	case TRIANGLE_STRIP:
+		return gl.TRIANGLE_STRIP
+	case TRIANGLE_FAN:
+		return gl.TRIANGLE_FAN
 	}
-	return PrimitiveModeLUT[i]
+	return 0
 }
 
 func (r *Renderer_GL33) SetDepthTest(depthTest bool) {
