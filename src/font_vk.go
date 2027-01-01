@@ -409,7 +409,7 @@ func (f *Font_VK) GenerateGlyphs(low, high rune) error {
 		char.width = (paddedWidth + 3) &^ 3 // Force 4-byte alignment
 		char.height = int(gh) + (padding * 2)
 		char.advance = int(gAdv)
-		char.bearingV = gdescent
+		char.bearingV = gdescent + padding
 		//char.bearingH = (int(gBnd.Min.X) >> 6)
 		char.bearingH = (int(gBnd.Min.X) >> 6) - padding
 

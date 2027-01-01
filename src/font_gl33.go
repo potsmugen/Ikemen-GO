@@ -519,7 +519,7 @@ func (f *Font_GL33) GenerateGlyphs(low, high rune) error {
 		char.width = int(gw) + (padding * 2)
 		char.height = int(gh) + (padding * 2)
 		char.advance = int(gAdv)
-		char.bearingV = gdescent
+		char.bearingV = gdescent + padding
 		//char.bearingH = (int(gBnd.Min.X) >> 6)
 		char.bearingH = (int(gBnd.Min.X) >> 6) - padding
 
