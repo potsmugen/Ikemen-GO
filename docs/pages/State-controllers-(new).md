@@ -2645,7 +2645,7 @@ key.cancel =
 type = Storyboard
 trigger1 = Time = 0
 path = "data/ikemen1/logo.def"
-space = none
+space = motif
 ```
 
 * Attach an effect to the player for its lifetime:
