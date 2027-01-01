@@ -48,6 +48,14 @@ script.go (Go API) ↔ external/script/*.lua
 - **Use `git --no-optional-locks` for read-only git commands** (`status`, `diff`). Tools that can't delete files may otherwise leave a stale `.git/index.lock` that blocks commits.
 - **Set the git identity per command when committing from a Linux shell.** It can't see the Windows git config, so pass `GIT_AUTHOR_NAME=PotS GIT_AUTHOR_EMAIL=potsmugen@users.noreply.github.com GIT_COMMITTER_NAME=PotS GIT_COMMITTER_EMAIL=potsmugen@users.noreply.github.com` as environment variables. Don't change the git config.
 - **Suggest a commit title and description when a task is fully done.** Not after each step, only once the change is finished. Keep both short and plain. The description is 1-2 sentences that other contributors can follow without knowing the code: what changes and why, not which functions changed.
+- **Write PR titles and descriptions like PotS's past ones.** Look at a few recent merged PRs by potsmugen first.
+  - Title: `feat:` if there is any feature, otherwise `fix:`. Name the main changes, separated by commas or semicolons, and group the small ones ("and other fixes").
+  - Description: plain labels followed by bullets, in this order and only if used: `Features:`, `Fixes:`, `Refactor:`, `Performance:`, `Note:`. Small PRs can skip the labels.
+  - One short bullet per change, in terms of what users or content creators notice. No period at the end, no intro, no commit hashes, no file names. Merge related commits and leave out trivial ones, like comment-only changes.
+  - Put `Fixes #<number>` and Discord links as the last bullets under `Fixes:`. Only use ones found in the commits or given by the user. Don't guess.
+  - Base it on the diffs of the branch being submitted, not only on commit messages.
+  - Don't add "Wiki updated" or "Docs updated" like older PRs did. Docs are now part of the PR itself.
+- **Check that local files aren't in the branch before every push to a PR.** `AGENTS_pots.md` is committed on work branches but must never reach upstream. Run `git diff --name-status upstream/develop...<branch>` and `git log --oneline upstream/develop..<branch>`. Look for `AGENTS_pots.md`, test content, and `DEBUG` or `WIP` commits. Tell the user the result, even when it's clean.
 - **Call a regression a regression.** Before describing a fix, check how the last release (e.g. `v1.0.0`) behaved. If it worked there, write "restore" or "again", not "now" or "accept".
 - **Keep separate fixes in separate commits**, even if one was found while working on the other.
 - **"Document that" means source comments** by default. Ask first if it could also mean `docs/pages/`.
