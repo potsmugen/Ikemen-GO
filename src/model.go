@@ -2034,6 +2034,7 @@ type Plane struct {
 }
 
 // Extract planes from the Model-View-Projection (MVP) matrix
+// The planes are not normalized, since culling only needs to know which side a point is on
 func ExtractFrustumPlanes(MVPMatrix mgl.Mat4) [6]Plane {
 	var planes [6]Plane
 	// Left plane
@@ -2067,39 +2068,10 @@ func ExtractFrustumPlanes(MVPMatrix mgl.Mat4) [6]Plane {
 		D:      MVPMatrix.At(3, 3) - MVPMatrix.At(2, 3),
 	}
 
-	// Normalize the planes
-	for i := 0; i < 6; i++ {
-		length := float32(math.Sqrt(float64(planes[i].Normal[0]*planes[i].Normal[0] + planes[i].Normal[1]*planes[i].Normal[1] + planes[i].Normal[2]*planes[i].Normal[2])))
-		planes[i].Normal[0] /= length
-		planes[i].Normal[1] /= length
-		planes[i].Normal[2] /= length
-		planes[i].D /= length
-	}
-
 	return planes
 }
 
 func isCulled(MVPMatrix mgl.Mat4, box BoundingBox) bool {
-	points := [8][3]float32{
-		{box.min[0], box.min[1], box.min[2]},
-		{box.min[0], box.min[1], box.max[2]},
-		{box.min[0], box.max[1], box.min[2]},
-		{box.min[0], box.max[1], box.max[2]},
-		{box.max[0], box.min[1], box.min[2]},
-		{box.max[0], box.min[1], box.max[2]},
-		{box.max[0], box.max[1], box.min[2]},
-		{box.max[0], box.max[1], box.max[2]},
-	}
-
-	for _, point := range points {
-		clipSpace := MVPMatrix.Mul4x1(mgl.Vec4{point[0], point[1], point[2], 1})
-		// Check if the point is within the normalized device coordinates
-		if clipSpace[0] >= -clipSpace[3] && clipSpace[0] <= clipSpace[3] &&
-			clipSpace[1] >= -clipSpace[3] && clipSpace[1] <= clipSpace[3] &&
-			clipSpace[2] >= -clipSpace[3] && clipSpace[2] <= clipSpace[3] {
-			return false // At least one point is within the frustum
-		}
-	}
 	planes := ExtractFrustumPlanes(MVPMatrix)
 	for _, plane := range planes {
 		// Find the positive vertex
