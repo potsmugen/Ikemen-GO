@@ -5,26 +5,14 @@ package main
 import (
 	"container/list"
 	"fmt"
-	"image"
-
-	//"image/draw"
-	"io"
-	"io/ioutil"
-	"os"
 	"runtime"
 	"unsafe"
 
 	vk "github.com/Eiton/vulkan"
-	"github.com/golang/freetype"
-	"github.com/golang/freetype/truetype"
-	"golang.org/x/image/font"
-	"golang.org/x/image/math/fixed"
 )
 
 type Font_VK struct {
-	fontChar     map[rune]*character
-	ttf          *truetype.Font
-	scale        int32
+	*ttfGlyphs
 	vao          uint32
 	vbo          uint32
 	program      uint32
@@ -34,12 +22,8 @@ type Font_VK struct {
 	blendDst     BlendFunc
 	shaderPalFX  ShaderPalFX
 	resolution   [2]float32
-	textures     []*TextureAtlas
-	descriptors  []*list.Element
+	descriptors  map[*TextureAtlas]vk.DescriptorSet
 	customShader CustomShaderRenderData
-
-	// Glyphs for other on-screen sizes, by pixel size
-	rasterFonts map[int32]*Font_VK
 }
 
 type FontRenderer_VK struct {
@@ -326,182 +310,36 @@ func (r *FontRenderer_VK) Init(rendererVk interface{}) {
 }
 
 func (r *FontRenderer_VK) LoadFont(file string, scale int32, windowWidth, windowHeight float32) (Font, error) {
-
-	fd, err := os.Open(file)
+	glyphs, err := loadTtfGlyphs(file, scale, 8)
 	if err != nil {
 		return nil, err
 	}
-	defer fd.Close()
-	f, err := r.LoadTrueTypeFont(fd, scale, 32, 127, LeftToRight)
+	f := &Font_VK{ttfGlyphs: glyphs}
+	f.descriptors = make(map[*TextureAtlas]vk.DescriptorSet)
+	f.SetColor(1.0, 1.0, 1.0, 1.0) //set default white
+	f.SetPalFX(NewShaderPalFX())
 	f.UpdateResolution(windowWidth, windowHeight)
 
 	runtime.SetFinalizer(f, func(f *Font_VK) {
-		for i := range f.descriptors {
-			r.freeDescriptors.PushBack(f.descriptors[i].Value)
+		for _, set := range f.descriptors {
+			r.freeDescriptors.PushBack(set)
 		}
 	})
-	return f, err
+	return f, nil
 }
 
-// Builds a set of textures from the glyphs of a ttf file
-func (f *Font_VK) GenerateGlyphs(low, high rune) error {
-	//create a freetype context for drawing
-	c := freetype.NewContext()
-	c.SetDPI(72)
-	c.SetFont(f.ttf)
-	c.SetFontSize(float64(f.scale))
-	c.SetHinting(font.HintingFull)
-
-	//create new face to measure glyph dimensions
-	ttfFace := truetype.NewFace(f.ttf, &truetype.Options{
-		Size:    float64(f.scale),
-		DPI:     72,
-		Hinting: font.HintingFull,
-	})
-
-	// Add padding to prevent cropping
-	// https://github.com/ikemen-engine/Ikemen-GO/issues/3085
-	padding := 2
-
-	//make each glyph
-	for ch := low; ch <= high; ch++ {
-		char := new(character)
-
-		drawGlyph := true
-		gBnd, gAdv, ok := ttfFace.GlyphBounds(ch)
-		if !ok {
-			// Some fonts do not provide bounds for every requested rune. This is common for control chars.
-			// Keep loading the font and create an invisible placeholder so future lookups do not retry this glyph forever.
-			drawGlyph = false
-			if adv, advOK := ttfFace.GlyphAdvance(ch); advOK {
-				gAdv = adv
-			} else {
-				gAdv = 0
-			}
-			gBnd = f.ttf.Bounds(fixed.Int26_6(f.scale))
-		}
-
-		gh := int32((gBnd.Max.Y - gBnd.Min.Y) >> 6)
-		gw := int32((gBnd.Max.X - gBnd.Min.X) >> 6)
-
-		//if glyph has no dimensions set to a max value
-		if gw == 0 || gh == 0 {
-			gBnd = f.ttf.Bounds(fixed.Int26_6(f.scale))
-			gw = int32((gBnd.Max.X - gBnd.Min.X) >> 6)
-			gh = int32((gBnd.Max.Y - gBnd.Min.Y) >> 6)
-
-			//above can sometimes yield 0 for font smaller than 48pt, 1 is minimum
-			if gw == 0 || gh == 0 {
-				gw = 1
-				gh = 1
-			}
-		}
-
-		//The glyph's ascent and descent equal -bounds.Min.Y and +bounds.Max.Y.
-		gAscent := int(-gBnd.Min.Y) >> 6
-		gdescent := int(gBnd.Max.Y) >> 6
-
-		//set w,h and adv, bearing V and bearing H in char
-		//char.width = int(gw)
-		//char.height = int(gh)
-		//char.width = int(gw) + (padding * 2)
-		paddedWidth := int(gw) + (padding * 2)
-		char.width = (paddedWidth + 3) &^ 3 // Force 4-byte alignment
-		char.height = int(gh) + (padding * 2)
-		char.advance = int(gAdv)
-		char.bearingV = gdescent + padding
-		//char.bearingH = (int(gBnd.Min.X) >> 6)
-		char.bearingH = (int(gBnd.Min.X) >> 6) - padding
-
-		//create image to draw glyph
-		//fg, bg := image.White, image.Black // No need to fill in the background
-		fg := image.White
-		//rect := image.Rect(0, 0, int(gw), int(gh))
-		rect := image.Rect(0, 0, char.width, char.height)
-		rgba := image.NewRGBA(rect)
-		//draw.Draw(rgba, rgba.Bounds(), bg, image.ZP, draw.Src) // No need to fill in the background
-
-		//set the glyph dot
-		//px := 0 - (int(gBnd.Min.X) >> 6)
-		//py := (gAscent)
-		px := padding - (int(gBnd.Min.X) >> 6)
-		py := padding + gAscent
-		pt := freetype.Pt(px, py)
-
-		// Draw the text from mask to image
-		c.SetClip(rgba.Bounds())
-		c.SetDst(rgba)
-		c.SetSrc(fg)
-		if drawGlyph {
-			if _, err := c.DrawString(string(ch), pt); err != nil {
-				// Some fonts have broken hinting bytecode. Keep full hinting for normal fonts.
-				// Retry glyph without hinting instead of failing the whole font load.
-				c2 := freetype.NewContext()
-				c2.SetDPI(72)
-				c2.SetFont(f.ttf)
-				c2.SetFontSize(float64(f.scale))
-				c2.SetHinting(font.HintingNone)
-				c2.SetClip(rgba.Bounds())
-				c2.SetDst(rgba)
-				c2.SetSrc(fg)
-				if _, err := c2.DrawString(string(ch), pt); err != nil {
-					return err
-				}
-			}
-		}
-
-		// Generate texture
-		pix := make([]byte, len(rgba.Pix)/4)
-		for i := range pix {
-			pix[i] = rgba.Pix[i*4]
-		}
-		var uv [4]float32
-		textureIndex := 0
-		stride := int32(rgba.Rect.Dx()) // This was added to unify desktop and Android
-
-		for uv, ok = f.textures[textureIndex].AddImage(int32(rgba.Rect.Dx()), int32(rgba.Rect.Dy()), stride, pix); !ok; uv, ok = f.textures[textureIndex].AddImage(int32(rgba.Rect.Dx()), int32(rgba.Rect.Dy()), stride, pix) {
-			textureIndex += 1
-			if textureIndex >= len(f.textures) {
-				f.addAtlas(int32(rgba.Rect.Dx()), int32(rgba.Rect.Dy()))
-			}
-		}
-
-		//texAtlas := f.textures[textureIndex]
-
-		// This block is no longer necessary after the padding fix and actually introduces blur
-		// aw := float32(texAtlas.width)
-		// ah := float32(texAtlas.height)
-		// off_u := 0.5 / aw
-		// off_v := 0.5 / ah
-		// uv[0] += off_u
-		// uv[1] += off_v
-		// uv[2] -= off_u
-		// uv[3] -= off_v
-
-		char.uv = uv
-		char.textureID = uint32(textureIndex)
-		char.texture = gfx.newSubTexture(f.textures[textureIndex].texture, int32(char.width), int32(char.height), char.uv)
-
-		//add char to fontChar list
-		f.fontChar[ch] = char
+// Returns the descriptor set of a glyph page, made the first time the page is drawn
+func (f *Font_VK) pageDescriptor(page *TextureAtlas) vk.DescriptorSet {
+	if set, ok := f.descriptors[page]; ok {
+		return set
 	}
-
-	return nil
-}
-
-// Adds a glyph atlas page with its descriptor set. The page fits at least a glyph of the given size
-func (f *Font_VK) addAtlas(w, h int32) {
 	r := gfxFont.(*FontRenderer_VK)
-	atlas := ttfNewAtlas(w, h, 8)
-	atlas.texture.MarkNonSwappable()
-	f.textures = append(f.textures, atlas)
-	descriptorSet := r.freeDescriptors.Front()
-	r.freeDescriptors.Remove(descriptorSet)
-	f.descriptors = append(f.descriptors, descriptorSet)
+	descriptorSet := r.freeDescriptors.Remove(r.freeDescriptors.Front()).(vk.DescriptorSet)
+	f.descriptors[page] = descriptorSet
 	imageInfo := []vk.DescriptorImageInfo{
 		{
 			ImageLayout: vk.ImageLayoutShaderReadOnlyOptimal,
-			ImageView:   atlas.texture.(*Texture_VK).imageView,
+			ImageView:   page.texture.(*Texture_VK).imageView,
 			Sampler:     gfx.(*Renderer_VK).spriteSamplers[1],
 		},
 	}
@@ -509,7 +347,7 @@ func (f *Font_VK) addAtlas(w, h int32) {
 	descriptorWrites := []vk.WriteDescriptorSet{
 		{
 			SType:           vk.StructureTypeWriteDescriptorSet,
-			DstSet:          descriptorSet.Value.(vk.DescriptorSet), //
+			DstSet:          descriptorSet,
 			DstBinding:      0,
 			DstArrayElement: 0,
 			DescriptorCount: 1,
@@ -518,67 +356,9 @@ func (f *Font_VK) addAtlas(w, h int32) {
 		},
 	}
 	vk.UpdateDescriptorSets(r.device, uint32(len(descriptorWrites)), descriptorWrites, 0, nil)
+	return descriptorSet
 }
 
-// Returns the glyphs for text drawn at yscl. The DEF size uses f itself.
-func (f *Font_VK) rasterFont(yscl float32) *Font_VK {
-	size := ttfRasterSize(f.scale, yscl)
-	if size == f.scale {
-		return f
-	}
-	size = ttfPickRasterSize(f.rasterFonts, size)
-	if rf, ok := f.rasterFonts[size]; ok {
-		return rf
-	}
-	if f.rasterFonts == nil {
-		f.rasterFonts = make(map[int32]*Font_VK)
-	}
-	// Holds glyphs only, drawing settings stay on f
-	rf := &Font_VK{
-		fontChar: make(map[rune]*character),
-		ttf:      f.ttf,
-		scale:    size,
-	}
-	rf.addAtlas(0, 0)
-	runtime.SetFinalizer(rf, func(rf *Font_VK) {
-		r := gfxFont.(*FontRenderer_VK)
-		for i := range rf.descriptors {
-			r.freeDescriptors.PushBack(rf.descriptors[i].Value)
-		}
-	})
-	f.rasterFonts[size] = rf
-	return rf
-}
-
-func (r *FontRenderer_VK) LoadTrueTypeFont(reader io.Reader, scale int32, low, high rune, dir Direction) (Font, error) {
-	data, err := ioutil.ReadAll(reader)
-	if err != nil {
-		return nil, err
-	}
-
-	// Read the truetype font.
-	ttf, err := truetype.Parse(data)
-	if err != nil && err.Error() == "freetype: invalid TrueType format: bad kern table length" {
-		ttf, err = truetype.Parse(stripKernTable(data))
-	}
-	if err != nil {
-		return nil, err
-	}
-
-	//make Font stuct type
-	f := new(Font_VK)
-	f.fontChar = make(map[rune]*character)
-	f.ttf = ttf
-	f.scale = scale
-	f.SetColor(1.0, 1.0, 1.0, 1.0) //set default white
-	f.SetPalFX(NewShaderPalFX())
-	f.addAtlas(0, 0)
-	err = f.GenerateGlyphs(low, high)
-	if err != nil {
-		return nil, err
-	}
-	return f, nil
-}
 func (f *Font_VK) SetColor(red float32, green float32, blue float32, alpha float32) {
 	f.color.r = red
 	f.color.g = green
@@ -738,8 +518,8 @@ func (f *Font_VK) Printf(x, y float32, xscl, yscl float32, spacingXAdd float32, 
 				numVerticesToDraw = 0
 			}
 			descriptorSetIndex = int(ch.textureID)
-			descriptorSet := gs.descriptors[descriptorSetIndex]
-			vk.CmdBindDescriptorSets(r.commandBuffers[0], vk.PipelineBindPointGraphics, gfxFont.(*FontRenderer_VK).program.pipelineLayout, 0, 1, []vk.DescriptorSet{descriptorSet.Value.(vk.DescriptorSet)}, 0, nil)
+			descriptorSet := f.pageDescriptor(gs.textures[descriptorSetIndex])
+			vk.CmdBindDescriptorSets(r.commandBuffers[0], vk.PipelineBindPointGraphics, gfxFont.(*FontRenderer_VK).program.pipelineLayout, 0, 1, []vk.DescriptorSet{descriptorSet}, 0, nil)
 		}
 
 		if renderedAny {
@@ -934,55 +714,4 @@ func (f *Font_VK) printfCustom(x, y float32, xscl, yscl float32, spacingXAdd flo
 
 	gfx.DisableScissor()
 	return nil
-}
-
-// Text width, with spacing added between glyphs
-func (f *Font_VK) widthRunes(indices []rune, scale float32, spacing float32) float32 {
-	if len(indices) == 0 {
-		return 0
-	}
-
-	var width float32
-	renderedAny := false
-
-	// Iterate through all characters in string
-	for i := range indices {
-
-		//get rune
-		runeIndex := indices[i]
-
-		//find rune in fontChar list
-		ch, ok := f.fontChar[runeIndex]
-
-		//load missing runes in batches of 32
-		if !ok {
-			low := runeIndex - (runeIndex % 32)
-			f.GenerateGlyphs(low, low+31)
-			ch, ok = f.fontChar[runeIndex]
-		}
-
-		//skip runes that are not in font character range
-		if !ok {
-			//fmt.Printf("%c %d\n", runeIndex, runeIndex)
-			continue
-		}
-
-		if renderedAny {
-			width += spacing
-		}
-
-		// Now advance cursors for next glyph (note that advance is number of 1/64 pixels)
-		width += float32(ch.advance>>6) * scale // Bitshift by 6 to get value in pixels (2^6 = 64 (divide amount of 1/64th pixels by 64 to get amount of pixels))
-		renderedAny = true
-	}
-
-	return width
-}
-func (f *Font_VK) Width(rscl, scale float32, spacingXAdd float32, fs string, argv ...interface{}) float32 {
-	gs := f
-	if rscl != 0 {
-		gs = f.rasterFont(rscl)
-	}
-	k := float32(f.scale) / float32(gs.scale)
-	return gs.widthRunes([]rune(fmt.Sprintf(fs, argv...)), scale*k, spacingXAdd*scale)
 }

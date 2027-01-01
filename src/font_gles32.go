@@ -4,37 +4,20 @@ package main
 
 import (
 	"fmt"
-	"image"
-	colour "image/color"
 
-	//"image/draw"
-	"io"
-	"io/ioutil"
-	"os"
-
-	"github.com/golang/freetype"
-	"github.com/golang/freetype/truetype"
 	gl "github.com/leonkasovan/gl/v3.2/gles2"
-	"golang.org/x/image/font"
-	"golang.org/x/image/math/fixed"
 )
 
 type Font_GLES32 struct {
-	fontChar     map[rune]*character
-	ttf          *truetype.Font
-	scale        int32
+	*ttfGlyphs
 	windowWidth  float32
 	windowHeight float32
-	textures     []*TextureAtlas
 	color        color
 	blendEq      BlendEquation
 	blendSrc     BlendFunc
 	blendDst     BlendFunc
 	shaderPalFX  ShaderPalFX
 	customShader CustomShaderRenderData
-
-	// Glyphs for other on-screen sizes, by pixel size
-	rasterFonts map[int32]*Font_GLES32
 }
 
 type FontRenderer_GLES32 struct {
@@ -78,18 +61,15 @@ func (r *FontRenderer_GLES32) Init(renderer interface{}) {
 
 // Builds the font structure
 func (r *FontRenderer_GLES32) LoadFont(file string, scale int32, windowWidth, windowHeight float32) (Font, error) {
-	fd, err := os.Open(file)
+	glyphs, err := loadTtfGlyphs(file, scale, 32)
 	if err != nil {
 		return nil, err
 	}
-	defer fd.Close()
-
-	f, err := r.LoadTrueTypeFont(fd, scale, 32, 127, LeftToRight)
-	if err != nil {
-		return nil, err
-	}
-	f.windowWidth = windowWidth
-	f.windowHeight = windowHeight
+	f := &Font_GLES32{ttfGlyphs: glyphs}
+	f.SetColor(1.0, 1.0, 1.0, 1.0) //set default white
+	f.SetPalFX(NewShaderPalFX())
+	//set screen resolution
+	f.UpdateResolution(windowWidth, windowHeight)
 	return f, nil
 }
 
@@ -290,7 +270,7 @@ func (f *Font_GLES32) Printf(x, y float32, xscl, yscl float32, spacingXAdd float
 
 		if (int32(len(batchVertices)/24) >= batchSize || (textureID != -1 && textureID != int32(ch.textureID))) && !custom {
 			// Render the current batch
-			f.renderGlyphBatch(batchVertices, uint32(textureID))
+			f.renderGlyphBatch(batchVertices, gs.textures[textureID])
 			// Clear the batch buffers
 			batchVertices = batchVertices[:0]
 		}
@@ -340,7 +320,7 @@ func (f *Font_GLES32) Printf(x, y float32, xscl, yscl float32, spacingXAdd float
 
 	// Render any remaining glyphs in the batch
 	if len(batchVertices) > 0 {
-		f.renderGlyphBatch(batchVertices, uint32(textureID))
+		f.renderGlyphBatch(batchVertices, gs.textures[textureID])
 	}
 
 	// Disable scissor just in case
@@ -349,51 +329,8 @@ func (f *Font_GLES32) Printf(x, y float32, xscl, yscl float32, spacingXAdd float
 	return nil
 }
 
-// Text width, with spacing added between glyphs
-func (f *Font_GLES32) widthRunes(indices []rune, scale float32, spacing float32) float32 {
-	if len(indices) == 0 {
-		return 0
-	}
-
-	var width float32
-	renderedAny := false
-
-	// Iterate through all characters in string
-	for i := range indices {
-
-		//get rune
-		runeIndex := indices[i]
-
-		//find rune in fontChar list
-		ch, ok := f.fontChar[runeIndex]
-
-		//load missing runes in batches of 32
-		if !ok {
-			low := runeIndex - (runeIndex % 32)
-			f.GenerateGlyphs(low, low+31)
-			ch, ok = f.fontChar[runeIndex]
-		}
-
-		//skip runes that are not in font character range
-		if !ok {
-			//fmt.Printf("%c %d\n", runeIndex, runeIndex)
-			continue
-		}
-
-		if renderedAny {
-			width += spacing
-		}
-
-		// Now advance cursors for next glyph (note that advance is number of 1/64 pixels)
-		width += float32(ch.advance>>6) * scale // Bitshift by 6 to get value in pixels (2^6 = 64 (divide amount of 1/64th pixels by 64 to get amount of pixels))
-		renderedAny = true
-	}
-
-	return width
-}
-
 // Helper function to render a batch of glyphs
-func (f *Font_GLES32) renderGlyphBatch(vertices []float32, textureID uint32) {
+func (f *Font_GLES32) renderGlyphBatch(vertices []float32, page *TextureAtlas) {
 	fr := gfxFont.(*FontRenderer_GLES32)
 
 	mr := gfx.(*Renderer_GLES32)
@@ -401,7 +338,7 @@ func (f *Font_GLES32) renderGlyphBatch(vertices []float32, textureID uint32) {
 	gl.BufferSubData(gl.ARRAY_BUFFER, 0, len(vertices)*4, gl.Ptr(vertices))
 
 	// Sampling bind, safe to skip if this atlas is already bound
-	mr.bindTextureToUnit(0, gl.TEXTURE_2D, nil, textureID)
+	mr.bindTextureToUnit(0, gl.TEXTURE_2D, nil, page.texture.(*Texture_GLES32).handle)
 	gl.DrawArrays(gl.TRIANGLES, 0, int32(len(vertices))/4)
 }
 
@@ -419,231 +356,6 @@ func (r *FontRenderer_GLES32) ReleaseFontPipeline() {
 	mr := gfx.(*Renderer_GLES32)
 	mr.bindVertexArray(0)
 	mr.bindBuffer(gl.ARRAY_BUFFER, 0)
-}
-
-// Returns the width of a piece of text in pixels
-func (f *Font_GLES32) Width(rscl, scale float32, spacingXAdd float32, fs string, argv ...interface{}) float32 {
-	gs := f
-	if rscl != 0 {
-		gs = f.rasterFont(rscl)
-	}
-	k := float32(f.scale) / float32(gs.scale)
-	return gs.widthRunes([]rune(fmt.Sprintf(fs, argv...)), scale*k, spacingXAdd*scale)
-}
-
-// Returns the glyphs for text drawn at yscl. The DEF size uses f itself.
-func (f *Font_GLES32) rasterFont(yscl float32) *Font_GLES32 {
-	size := ttfRasterSize(f.scale, yscl)
-	if size == f.scale {
-		return f
-	}
-	size = ttfPickRasterSize(f.rasterFonts, size)
-	if rf, ok := f.rasterFonts[size]; ok {
-		return rf
-	}
-	if f.rasterFonts == nil {
-		f.rasterFonts = make(map[int32]*Font_GLES32)
-	}
-	// Holds glyphs only, drawing settings stay on f
-	rf := &Font_GLES32{
-		fontChar: make(map[rune]*character),
-		ttf:      f.ttf,
-		scale:    size,
-		textures: []*TextureAtlas{CreateTextureAtlas(sys.cfg.Video.FontTextureAtlasSize, sys.cfg.Video.FontTextureAtlasSize, 32, true)},
-	}
-	f.rasterFonts[size] = rf
-	return rf
-}
-
-// Builds a set of textures from the glyphs of a ttf file
-func (f *Font_GLES32) GenerateGlyphs(low, high rune) error {
-	//create a freetype context for drawing
-	c := freetype.NewContext()
-	c.SetDPI(72)
-	c.SetFont(f.ttf)
-	c.SetFontSize(float64(f.scale))
-	c.SetHinting(font.HintingFull)
-
-	//create new face to measure glyph dimensions
-	ttfFace := truetype.NewFace(f.ttf, &truetype.Options{
-		Size:    float64(f.scale),
-		DPI:     72,
-		Hinting: font.HintingFull,
-	})
-
-	// Add padding to prevent cropping
-	// https://github.com/ikemen-engine/Ikemen-GO/issues/3085
-	padding := 2
-
-	//make each glyph
-	for ch := low; ch <= high; ch++ {
-		char := new(character)
-
-		drawGlyph := true
-		gBnd, gAdv, ok := ttfFace.GlyphBounds(ch)
-		if !ok {
-			// Some fonts do not provide bounds for every requested rune. This is common for control chars.
-			// Keep loading the font and create an invisible placeholder so future lookups do not retry this glyph forever.
-			drawGlyph = false
-			if adv, advOK := ttfFace.GlyphAdvance(ch); advOK {
-				gAdv = adv
-			} else {
-				gAdv = 0
-			}
-			gBnd = f.ttf.Bounds(fixed.Int26_6(f.scale))
-		}
-
-		gh := int32((gBnd.Max.Y - gBnd.Min.Y) >> 6)
-		gw := int32((gBnd.Max.X - gBnd.Min.X) >> 6)
-
-		//if glyph has no dimensions set to a max value
-		if gw == 0 || gh == 0 {
-			gBnd = f.ttf.Bounds(fixed.Int26_6(f.scale))
-			gw = int32((gBnd.Max.X - gBnd.Min.X) >> 6)
-			gh = int32((gBnd.Max.Y - gBnd.Min.Y) >> 6)
-
-			//above can sometimes yield 0 for font smaller than 48pt, 1 is minimum
-			if gw == 0 || gh == 0 {
-				gw = 1
-				gh = 1
-			}
-		}
-
-		//The glyph's ascent and descent equal -bounds.Min.Y and +bounds.Max.Y.
-		gAscent := int(-gBnd.Min.Y) >> 6
-		gdescent := int(gBnd.Max.Y) >> 6
-
-		//set w,h and adv, bearing V and bearing H in char
-		//char.width = int(gw)
-		//char.height = int(gh)
-		char.width = int(gw) + (padding * 2)
-		char.height = int(gh) + (padding * 2)
-		char.advance = int(gAdv)
-		char.bearingV = gdescent + padding
-		//char.bearingH = (int(gBnd.Min.X) >> 6)
-		char.bearingH = (int(gBnd.Min.X) >> 6) - padding
-
-		//create image to draw glyph
-		//fg, bg := image.NewUniform(colour.RGBA{255, 255, 255, 255}), image.NewUniform(colour.RGBA{0, 0, 0, 255}) // No need to fill in the background
-		fg := image.NewUniform(colour.RGBA{255, 255, 255, 255})
-		//rect := image.Rect(0, 0, int(gw)+padding*2, int(gh)+padding*2)
-		rect := image.Rect(0, 0, char.width, char.height)
-		rgba := image.NewRGBA(rect)
-		//draw.Draw(rgba, rgba.Bounds(), bg, image.ZP, draw.Src) // No need to fill in the background
-
-		//set the glyph dot
-		//px := 0 - (int(gBnd.Min.X) >> 6) + padding
-		//py := gAscent + padding
-		px := padding - (int(gBnd.Min.X) >> 6)
-		py := padding + gAscent
-		pt := freetype.Pt(px, py)
-
-		// Draw the text from mask to image
-		c.SetClip(rgba.Bounds())
-		c.SetDst(rgba)
-		c.SetSrc(fg)
-		if drawGlyph {
-			if _, err := c.DrawString(string(ch), pt); err != nil {
-				// Some fonts have broken hinting bytecode. Keep full hinting for normal fonts.
-				// Retry glyph without hinting instead of failing the whole font load.
-				c2 := freetype.NewContext()
-				c2.SetDPI(72)
-				c2.SetFont(f.ttf)
-				c2.SetFontSize(float64(f.scale))
-				c2.SetHinting(font.HintingNone)
-				c2.SetClip(rgba.Bounds())
-				c2.SetDst(rgba)
-				c2.SetSrc(fg)
-				if _, err := c2.DrawString(string(ch), pt); err != nil {
-					Logcat(fmt.Sprintf("GLES: ERROR DRAWING STRING: %v", err.Error()))
-					return err
-				}
-			}
-		}
-		// Logcat(fmt.Sprintf("Char: %c | Box: %dx%d | Dot: %v | Bounds: %v\n", ch, gw, gh, pt, gBnd))
-
-		var uv [4]float32
-		textureIndex := 0
-		w, h := int32(rgba.Rect.Dx()), int32(rgba.Rect.Dy())
-		pix := rgba.Pix
-		stride := int32(rgba.Stride) // This was added to unify desktop and Android
-
-		//char.width = rect.Dx()  // Use the actual image width (with padding)
-		//char.height = rect.Dy() // Use the actual image height (with padding)
-		//char.bearingH = (int(gBnd.Min.X) >> 6) - padding
-
-		for {
-			if textureIndex >= len(f.textures) {
-				f.textures = append(f.textures, ttfNewAtlas(w, h, 32))
-			}
-
-			var inserted bool
-			uv, inserted = f.textures[textureIndex].AddImage(w, h, stride, pix)
-
-			if inserted {
-				break
-			}
-
-			textureIndex++
-		}
-
-		texAtlas := f.textures[textureIndex]
-
-		// This block is no longer necessary after the padding fix and actually introduces blur
-		// aw := float32(texAtlas.width)
-		// ah := float32(texAtlas.height)
-		// off_u := 0.5 / aw
-		// off_v := 0.5 / ah
-		// uv[0] += off_u
-		// uv[1] += off_v
-		// uv[2] -= off_u
-		// uv[3] -= off_v
-
-		char.uv = uv
-		char.textureID = texAtlas.texture.(*Texture_GLES32).handle
-		char.texture = gfx.newSubTexture(f.textures[textureIndex].texture, int32(char.width), int32(char.height), char.uv)
-		// Logcat(fmt.Sprintf("GLES: Texture ID: %v", texAtlas.texture.(*Texture_GLES32).handle))
-
-		//add char to fontChar list
-		f.fontChar[ch] = char
-	}
-
-	gfx.(*Renderer_GLES32).bindTextureToUnit(0, gl.TEXTURE_2D, nil, 0)
-	return nil
-}
-
-// Builds OpenGL buffers and glyph textures based on a ttf file
-func (r *FontRenderer_GLES32) LoadTrueTypeFont(reader io.Reader, scale int32, low, high rune, dir Direction) (*Font_GLES32, error) {
-	data, err := ioutil.ReadAll(reader)
-	if err != nil {
-		return nil, err
-	}
-
-	// Read the truetype font.
-	ttf, err := truetype.Parse(data)
-	if err != nil && err.Error() == "freetype: invalid TrueType format: bad kern table length" {
-		ttf, err = truetype.Parse(stripKernTable(data))
-	}
-	if err != nil {
-		return nil, err
-	}
-
-	//make Font stuct type
-	f := new(Font_GLES32)
-	f.fontChar = make(map[rune]*character)
-	f.ttf = ttf
-	f.scale = scale
-	f.SetColor(1.0, 1.0, 1.0, 1.0) //set default white
-	f.SetPalFX(NewShaderPalFX())
-	f.textures = append(f.textures, CreateTextureAtlas(sys.cfg.Video.FontTextureAtlasSize, sys.cfg.Video.FontTextureAtlasSize, 32, true))
-
-	err = f.GenerateGlyphs(low, high)
-	if err != nil {
-		Logcat(fmt.Sprintf("Error generating glyphs: %v", err.Error()))
-		return nil, err
-	}
-
-	return f, nil
 }
 
 // Links the frag and vertex shader programs

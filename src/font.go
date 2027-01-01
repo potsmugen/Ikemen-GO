@@ -2,6 +2,8 @@ package main
 
 import (
 	"encoding/binary"
+	"fmt"
+	"image"
 	"io"
 	"math"
 	"os"
@@ -9,6 +11,11 @@ import (
 	"sort"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/golang/freetype"
+	"github.com/golang/freetype/truetype"
+	"golang.org/x/image/font"
+	"golang.org/x/image/math/fixed"
 )
 
 const MaxFontBatchSize = 250
@@ -16,7 +23,6 @@ const MaxFontBatchSize = 250
 type FontRenderer interface {
 	Init(renderer interface{})
 	LoadFont(file string, scale int32, windowWidth, windowHeight float32) (Font, error)
-	//LoadTrueTypeFont(program uint32, r io.Reader, scale int32, low, high rune, dir Direction) (Font, error)
 	//newProgram(GLSLVersion uint, vertexShaderSource, fragmentShaderSource string) (uint32, error)
 }
 
@@ -34,7 +40,7 @@ type Font interface {
 }
 
 type character struct {
-	textureID uint32 // ID handle of the glyph texture
+	textureID uint32 // index of the glyph's page in textures
 	texture   Texture
 	uv        [4]float32
 	width     int //glyph width
@@ -80,7 +86,285 @@ func ttfPickRasterSize[T any](sets map[int32]T, size int32) int32 {
 func ttfNewAtlas(w, h, depth int32) *TextureAtlas {
 	size := sys.cfg.Video.FontTextureAtlasSize
 	// AddImage needs 1 free pixel on each side
-	return CreateTextureAtlas(Max(size, w+2), Max(size, h+2), depth, true)
+	atlas := CreateTextureAtlas(Max(size, w+2), Max(size, h+2), depth, true)
+	atlas.texture.MarkNonSwappable()
+	return atlas
+}
+
+// Glyphs of a TrueType font at one pixel size
+type ttfGlyphs struct {
+	ttf      *truetype.Font
+	scale    int32
+	depth    int32 // Texture bits per pixel, 32 for RGBA or 8 for a single channel
+	fontChar map[rune]*character
+	textures []*TextureAtlas
+
+	// Glyphs for other on-screen sizes, by pixel size
+	rasterFonts map[int32]*ttfGlyphs
+}
+
+// Reads a TrueType font and makes the glyphs for basic Latin text
+func loadTtfGlyphs(file string, scale, depth int32) (*ttfGlyphs, error) {
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return nil, err
+	}
+
+	// Read the truetype font.
+	ttf, err := truetype.Parse(data)
+	if err != nil && err.Error() == "freetype: invalid TrueType format: bad kern table length" {
+		ttf, err = truetype.Parse(stripKernTable(data))
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	f := &ttfGlyphs{
+		fontChar: make(map[rune]*character),
+		ttf:      ttf,
+		scale:    scale,
+		depth:    depth,
+	}
+	if err := f.GenerateGlyphs(32, 127); err != nil {
+		return nil, err
+	}
+	return f, nil
+}
+
+// Builds a set of textures from the glyphs of a ttf file
+func (f *ttfGlyphs) GenerateGlyphs(low, high rune) error {
+	//create a freetype context for drawing
+	c := freetype.NewContext()
+	c.SetDPI(72)
+	c.SetFont(f.ttf)
+	c.SetFontSize(float64(f.scale))
+	c.SetHinting(font.HintingFull)
+
+	//create new face to measure glyph dimensions
+	ttfFace := truetype.NewFace(f.ttf, &truetype.Options{
+		Size:    float64(f.scale),
+		DPI:     72,
+		Hinting: font.HintingFull,
+	})
+
+	// Add padding to prevent cropping
+	// https://github.com/ikemen-engine/Ikemen-GO/issues/3085
+	padding := 2
+
+	//make each glyph
+	for ch := low; ch <= high; ch++ {
+		char := new(character)
+
+		drawGlyph := true
+		gBnd, gAdv, ok := ttfFace.GlyphBounds(ch)
+		if !ok {
+			// Some fonts do not provide bounds for every requested rune. This is common for control chars.
+			// Keep loading the font and create an invisible placeholder so future lookups do not retry this glyph forever.
+			drawGlyph = false
+			if adv, advOK := ttfFace.GlyphAdvance(ch); advOK {
+				gAdv = adv
+			} else {
+				gAdv = 0
+			}
+			gBnd = f.ttf.Bounds(fixed.Int26_6(f.scale))
+		}
+
+		gh := int32((gBnd.Max.Y - gBnd.Min.Y) >> 6)
+		gw := int32((gBnd.Max.X - gBnd.Min.X) >> 6)
+
+		//if glyph has no dimensions set to a max value
+		if gw == 0 || gh == 0 {
+			gBnd = f.ttf.Bounds(fixed.Int26_6(f.scale))
+			gw = int32((gBnd.Max.X - gBnd.Min.X) >> 6)
+			gh = int32((gBnd.Max.Y - gBnd.Min.Y) >> 6)
+
+			//above can sometimes yield 0 for font smaller than 48pt, 1 is minimum
+			if gw == 0 || gh == 0 {
+				gw = 1
+				gh = 1
+			}
+		}
+
+		//The glyph's ascent and descent equal -bounds.Min.Y and +bounds.Max.Y.
+		gAscent := int(-gBnd.Min.Y) >> 6
+		gdescent := int(gBnd.Max.Y) >> 6
+
+		//set w,h and adv, bearing V and bearing H in char
+		//char.width = int(gw)
+		//char.height = int(gh)
+		char.width = int(gw) + (padding * 2)
+		if f.depth == 8 {
+			char.width = (char.width + 3) &^ 3 // Force 4-byte alignment
+		}
+		char.height = int(gh) + (padding * 2)
+		char.advance = int(gAdv)
+		char.bearingV = gdescent + padding
+		//char.bearingH = (int(gBnd.Min.X) >> 6)
+		char.bearingH = (int(gBnd.Min.X) >> 6) - padding
+
+		//create image to draw glyph
+		//fg, bg := image.White, image.Black // No need to fill in the background
+		fg := image.White
+		//rect := image.Rect(0, 0, int(gw), int(gh))
+		rect := image.Rect(0, 0, char.width, char.height)
+		rgba := image.NewRGBA(rect)
+		//draw.Draw(rgba, rgba.Bounds(), bg, image.ZP, draw.Src) // No need to fill in the background
+
+		//set the glyph dot
+		//px := 0 - (int(gBnd.Min.X) >> 6)
+		//py := (gAscent)
+		px := padding - (int(gBnd.Min.X) >> 6)
+		py := padding + gAscent
+		pt := freetype.Pt(px, py)
+
+		// Draw the text from mask to image
+		c.SetClip(rgba.Bounds())
+		c.SetDst(rgba)
+		c.SetSrc(fg)
+		if drawGlyph {
+			if _, err := c.DrawString(string(ch), pt); err != nil {
+				// Some fonts have broken hinting bytecode. Keep full hinting for normal fonts.
+				// Retry glyph without hinting instead of failing the whole font load.
+				c2 := freetype.NewContext()
+				c2.SetDPI(72)
+				c2.SetFont(f.ttf)
+				c2.SetFontSize(float64(f.scale))
+				c2.SetHinting(font.HintingNone)
+				c2.SetClip(rgba.Bounds())
+				c2.SetDst(rgba)
+				c2.SetSrc(fg)
+				if _, err := c2.DrawString(string(ch), pt); err != nil {
+					return err
+				}
+			}
+		}
+
+		var uv [4]float32
+		textureIndex := 0
+		w, h := int32(rgba.Rect.Dx()), int32(rgba.Rect.Dy())
+		pix := rgba.Pix
+		stride := int32(rgba.Stride) // This was added to unify desktop and Android
+		if f.depth == 8 {
+			// The glyph is white, so one channel has all of it
+			pix = make([]byte, len(rgba.Pix)/4)
+			for i := range pix {
+				pix[i] = rgba.Pix[i*4]
+			}
+			stride = w
+		}
+
+		for {
+			if textureIndex >= len(f.textures) {
+				f.textures = append(f.textures, ttfNewAtlas(w, h, f.depth))
+			}
+
+			var inserted bool
+			uv, inserted = f.textures[textureIndex].AddImage(w, h, stride, pix)
+
+			if inserted {
+				break
+			}
+
+			textureIndex++
+		}
+
+		//texAtlas := f.textures[textureIndex]
+
+		// This block is no longer necessary after the padding fix and actually introduces blur
+		// aw := float32(texAtlas.width)
+		// ah := float32(texAtlas.height)
+		// off_u := 0.5 / aw
+		// off_v := 0.5 / ah
+		// uv[0] += off_u
+		// uv[1] += off_v
+		// uv[2] -= off_u
+		// uv[3] -= off_v
+
+		char.uv = uv
+		char.textureID = uint32(textureIndex)
+		char.texture = gfx.newSubTexture(f.textures[textureIndex].texture, int32(char.width), int32(char.height), char.uv)
+
+		//add char to fontChar list
+		f.fontChar[ch] = char
+	}
+
+	return nil
+}
+
+// Returns the width of a piece of text in pixels
+func (f *ttfGlyphs) Width(rscl, scale float32, spacingXAdd float32, fs string, argv ...interface{}) float32 {
+	gs := f
+	if rscl != 0 {
+		gs = f.rasterFont(rscl)
+	}
+	k := float32(f.scale) / float32(gs.scale)
+	return gs.widthRunes([]rune(fmt.Sprintf(fs, argv...)), scale*k, spacingXAdd*scale)
+}
+
+// Returns the glyphs for text drawn at yscl. The DEF size uses f itself.
+func (f *ttfGlyphs) rasterFont(yscl float32) *ttfGlyphs {
+	size := ttfRasterSize(f.scale, yscl)
+	if size == f.scale {
+		return f
+	}
+	size = ttfPickRasterSize(f.rasterFonts, size)
+	if rf, ok := f.rasterFonts[size]; ok {
+		return rf
+	}
+	if f.rasterFonts == nil {
+		f.rasterFonts = make(map[int32]*ttfGlyphs)
+	}
+	rf := &ttfGlyphs{
+		fontChar: make(map[rune]*character),
+		ttf:      f.ttf,
+		scale:    size,
+		depth:    f.depth,
+	}
+	f.rasterFonts[size] = rf
+	return rf
+}
+
+// Text width, with spacing added between glyphs
+func (f *ttfGlyphs) widthRunes(indices []rune, scale float32, spacing float32) float32 {
+	if len(indices) == 0 {
+		return 0
+	}
+
+	var width float32
+	renderedAny := false
+
+	// Iterate through all characters in string
+	for i := range indices {
+
+		//get rune
+		runeIndex := indices[i]
+
+		//find rune in fontChar list
+		ch, ok := f.fontChar[runeIndex]
+
+		//load missing runes in batches of 32
+		if !ok {
+			low := runeIndex - (runeIndex % 32)
+			f.GenerateGlyphs(low, low+31)
+			ch, ok = f.fontChar[runeIndex]
+		}
+
+		//skip runes that are not in font character range
+		if !ok {
+			//fmt.Printf("%c %d\n", runeIndex, runeIndex)
+			continue
+		}
+
+		if renderedAny {
+			width += spacing
+		}
+
+		// Now advance cursors for next glyph (note that advance is number of 1/64 pixels)
+		width += float32(ch.advance>>6) * scale // Bitshift by 6 to get value in pixels (2^6 = 64 (divide amount of 1/64th pixels by 64 to get amount of pixels))
+		renderedAny = true
+	}
+
+	return width
 }
 
 type color struct {
@@ -89,16 +373,6 @@ type color struct {
 	b float32
 	a float32
 }
-
-// Direction represents the direction in which strings should be rendered.
-type Direction uint8
-
-// Known directions.
-const (
-	LeftToRight Direction = iota // E.g.: Latin
-	RightToLeft                  // E.g.: Arabic
-	TopToBottom                  // E.g.: Chinese
-)
 
 // FntCharImage stores sprite and position
 type FntCharImage struct {
