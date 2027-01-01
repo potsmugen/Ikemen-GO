@@ -469,13 +469,14 @@ func drawQuads(modelview mgl.Mat4, x1, y1, x2, y2, x3, y3, x4, y4 float32, uvst 
 	// This effectively side-steps a low-level rectangle rasterization edge case,
 	// that caused visible and frequent artifacts on the diagonal.
 	// See: https://github.com/ikemen-engine/Ikemen-GO/issues/3583
+	// It must be the same in every corner, or rounding can pick different pixels near the right and top edges
 	uvBias := float32(0.000002)
 
 	quadDrawScratch = [16]float32{
-		x2, y2, uBot, uvst[3] - uvBias,
-		x3, y3, uTop, uvst[1],
+		x2, y2, uvBias + uBot, uvst[3] - uvBias,
+		x3, y3, uvBias + uTop, uvst[1] - uvBias,
 		x1, y1, uvBias + uvst[0], uvst[3] - uvBias,
-		x4, y4, uvBias + uvst[0], uvst[1],
+		x4, y4, uvBias + uvst[0], uvst[1] - uvBias,
 	}
 
 	gfx.SetQuadVertices(&quadDrawScratch)
@@ -657,10 +658,10 @@ func appendTransformedQuadTriangles(batch []float32, mat mgl.Mat4, x1, y1, x2, y
 	}
 
 	batch = append(batch,
-		p2x, p2y, uvst[2], uvst[3]-uvBias,
-		p3x, p3y, uvst[2], uvst[1],
+		p2x, p2y, uvBias+uvst[2], uvst[3]-uvBias,
+		p3x, p3y, uvBias+uvst[2], uvst[1]-uvBias,
 		p1x, p1y, uvBias+uvst[0], uvst[3]-uvBias,
-		p4x, p4y, uvBias+uvst[0], uvst[1],
+		p4x, p4y, uvBias+uvst[0], uvst[1]-uvBias,
 	)
 
 	return batch
