@@ -224,6 +224,26 @@ script.go (Go API) ↔ external/script/*.lua
   - The version must come from the code that runs, not from the char that holds the variable, since redirects and custom states mix both. PR #4304 (open) adds versions to the bytecode and would help, so check it first.
   - Risk: characters made for Ikemen that use higher indexes without setting `ikemenversion` would break.
   - Test: Kiaro with AI on and at least 2000 power, until P2 is launched close to him. Commenting out `trigger8` at `Code 17-AI.cns:616` should also stop the freeze, which confirms the cause.
+- **Parallax BGs with straight-edged pixels (POC).** Draws each row of sprite pixels with a single offset and width, like line scroll on old consoles, so pixels no longer lean. PotS tried it in-game and liked the look.
+  1. How it works: `ikemenSpriteUV()` (`src/shaders/sprite_lib.frag.glsl`) snaps to the sprite row using the corners in `x1x2x4x3`. It's always on through the local `straightPixels`. `parallaxRows` (`src/render.go`) sends the corners for `xscale` parallax too, and draws its tiles one by one instead of in a batch.
+  2. A row is one row of the sprite's own pixels, not of the game resolution, or the steps could cut a pixel in two. Rows still move by screen pixels, so scrolling stays smooth.
+  3. Pixels are rectangles, not true squares: `width` still makes them wider towards one end and `yscaledelta` changes their height. Rejected: redrawing on a fixed low-res grid, since it would drop or double pixels and probably shimmer.
+  4. Plan: always on for every parallax BG, with no toggle. Older Mugen draws rows like this and newer Mugen has the slanted pixels (from PotS), so it restores the original look. It's also the least code: no parameter, no new uniform, and custom shaders keep their layout. Tradeoff: low-res stages made for newer Mugen will look slightly different from there. Hi-res ones should barely change.
+  5. Rejected: opt-in, since older stages would keep the slanted look unless someone edits them. Also choosing by the stage's Mugen version, since it needs a uniform in every backend just to keep the slanted look.
+  6. If someone complains, add an opt-out per BG element: `linescroll = 0`, only for `type = parallax`, with no `ikemenversion` check. No `[BGDef]` default or ModifyStageBG support unless someone asks. The uniform would go last in the Vulkan block, so older custom shaders keep their layout. Second choice for the name: `pixelparallax`. Rejected: `straightpixels` (not a known term), `squarepixels` (wrong) and `raster` (too broad).
+  7. To do, in this order: fix the sprite's outer edges and the seams between tiles, which still lean and can stretch the last pixel (look near the screen edges while scrolling). Measure tiled `xscale` parallax, now that it isn't batched. Remove `straightPixels` and its POC comment. Rebuild `sprite.frag.spv`, since Vulkan doesn't have the effect until then.
+  8. Known limits: rotated `width` parallax still leans from scrolling, because that shear is in the matrix and not in the corners. RGBA sprites may blur a little between rows with supersampling on.
+  9. Maybe: do the same for every leaning sprite, so also `xshear` on normal BGs, chars, explods, projectiles, lifebars and bitmap fonts. Parallax is decided and doesn't depend on this.
+     - Simpler code: use it when `rxadd` isn't 0 or the two widths differ, and remove `parallaxRows` from `render.go`, `anim.go` and `stage.go`. Parallax BGs that don't lean would draw in a batch again.
+     - Not covered: shadows, reflections and TrueType fonts, which have their own drawing paths, and rotated sprites, whose pixels are turned and not slanted.
+     - Downsides: matching older Mugen only justifies parallax. Low-res sprites with `xshear` would look more jagged, which some authors may not want. Tiled BGs with `xshear` would lose batching. Chars are often cropped tightly, so the edge fix matters more.
+     - Next step: try it on a low-res char with a strong `xshear` and its shadow visible. If chars look bad, consider only BGs.
+     - Open, in this order: which sprites, always on or a toggle, where the toggle goes (element, stage or char, or a video setting), then the name. `linescroll` only fits BGs. Ideas: something about square pixels (PotS, not sure), `pixelshear` or `steppedshear`.
+- **Share the TrueType glyph code between backends.** `GenerateGlyphs`, `rasterFont`, `Width` and `widthRunes` are copied in `font_gl33.go`, `font_gles32.go`, `font_webgl2.go` and `font_vk.go` (about 220 lines each), so a small fix to text position needs four edits.
+  1. `Width` and `widthRunes` are identical in all four. `rasterFont` differs only in Vulkan. `GenerateGlyphs` differs by 3 lines in GLES, 6 in WebGL and 26 in Vulkan (ignoring comments and backend names).
+  2. Plan: move the glyph set, its measurements and the letter drawing into `font.go`. Each backend keeps the texture and how pixels are packed. Vulkan uses one byte per pixel and widths in multiples of 4.
+  3. Leave `Printf` and `renderGlyphBatch` in the backends. GL33 and GLES match, but Vulkan's `Printf` is almost entirely different.
+  4. Separate PR, with no visible change. Compare text before and after on OpenGL and Vulkan. Android and web are harder to test.
 
 ## Default AI (ai.zss, in progress)
 
