@@ -103,6 +103,18 @@ vec2 ikemenSpriteUV() {
 		float top = x1x2x4x3.w - x1x2x4x3.z;
 		float row = mix(top, bottom, clamp(uv.y, 0.0, 1.0));
 		if (abs(row) > 0.0001) uv.x *= (abs(bottom) > abs(top) ? bottom : top) / row;
+
+		// POC: give each row of sprite pixels a single offset and width, so pixels have straight edges instead of leaning
+		bool straightPixels = true;
+		if (straightPixels) {
+			float rows = max(1.0, floor(abs(spriteUV.w - spriteUV.y) * float(textureSize(tex, 0).y) + 0.5));
+			float rowY = (clamp(floor(uv.y * rows), 0.0, rows - 1.0) + 0.5) / rows;
+			float rowWidth = mix(top, bottom, rowY);
+			if (abs(rowWidth) > 0.0001) {
+				float x = mix(x1x2x4x3.z, x1x2x4x3.x, uv.y) + uv.x * row;
+				uv.x = (x - mix(x1x2x4x3.z, x1x2x4x3.x, rowY)) / rowWidth;
+			}
+		}
 	}
 	return uv;
 }

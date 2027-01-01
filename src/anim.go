@@ -248,6 +248,7 @@ type Animation struct {
 	start_scale                [2]float32
 	isParallax                 bool
 	parallaxRot                bool
+	parallaxRows               bool
 	isVideo                    bool // Because videos are rendered through Animation.Draw()
 	phantomPixel               bool
 	copyAction                 int32
@@ -1194,6 +1195,7 @@ func (a *Animation) Draw(window *[4]int32, x, y, xcs, ycs, xs, xbs, ys,
 		y:              y * sys.heightScale,
 		tile:           a.tile,
 		parallaxRot:    a.parallaxRot,
+		parallaxRows:   a.parallaxRows,
 		xts:            xs * sys.widthScale,
 		xbs:            xcs * xbs * h * sys.widthScale,
 		ys:             ys * sys.heightScale,

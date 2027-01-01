@@ -312,6 +312,7 @@ type RenderParams struct {
 	xas, yas       float32
 	rot            Rotation
 	parallaxRot    bool   // Apply the BG scale after rotation
+	parallaxRows   bool   // Send the sprite's corners to the shader even if both ends have the same width
 	tint           uint32 // Sprite tint for shadows
 	blendMode      TransType
 	blendAlpha     [2]int32
@@ -753,7 +754,7 @@ func emitHTiles(batch *[]float32, modelview mgl.Mat4, x1, y1, x2, y2, x3, y3, x4
 			b = appendTransformedQuadTriangles(b, mat, x1d, y1, x2d, y2, x3d, y3, x4d, y4, rp.tex.GetUV())
 		} else {
 			// Draw each tile immediately
-			drawQuads(mat, x1d, y1, x2d, y2, x3d, y3, x4d, y4, rp.tex.GetUV(), trapez)
+			drawQuads(mat, x1d, y1, x2d, y2, x3d, y3, x4d, y4, rp.tex.GetUV(), trapez || rp.parallaxRows)
 		}
 	}
 
@@ -871,7 +872,7 @@ func renderSpriteQuad(modelview mgl.Mat4, rp RenderParams) {
 		modelview = modelview.Mul4(shearMatrix(-rp.rxadd * sy / sx))
 		modelview = modelview.Mul4(mgl.Translate3D(-rp.rcx, -rp.rcy, 0))
 		drawQuads(modelview, rp.rcx-botHalf, yBottom, rp.rcx+botHalf, yBottom, rp.rcx+topHalf, yTop, rp.rcx-topHalf, yTop,
-			rp.tex.GetUV(), Abs(Abs(rp.xts)-Abs(rp.xbs)) > 0.001)
+			rp.tex.GetUV(), rp.parallaxRows || Abs(Abs(rp.xts)-Abs(rp.xbs)) > 0.001)
 		return
 	}
 
@@ -906,7 +907,7 @@ func renderSpriteQuad(modelview mgl.Mat4, rp RenderParams) {
 	}
 
 	switch {
-	case tiled && trapez:
+	case tiled && (trapez || rp.parallaxRows):
 		// Trapezoids (e.g. parallax floors) draw immediately because they cannot be batched at the moment
 		emitTiles(nil, modelview, rp, x1, y1, x2, y2, x3, y3, x4, y4)
 
@@ -933,7 +934,7 @@ func renderSpriteQuad(modelview mgl.Mat4, rp RenderParams) {
 		modelview = applyProjection(modelview, rp, 0, 1, 0)
 		modelview = applyRotation(modelview, rp)
 		modelview = modelview.Mul4(mgl.Translate3D(-(rp.rcx + rp.rcOffset[0]), -(rp.rcy + rp.rcOffset[1]), 0))
-		drawQuads(modelview, x1, y1, x2, y2, x3, y3, x4, y4, rp.tex.GetUV(), trapez)
+		drawQuads(modelview, x1, y1, x2, y2, x3, y3, x4, y4, rp.tex.GetUV(), trapez || rp.parallaxRows)
 
 	default:
 		// Trapezoid convergence adjustment, same as emitHTiles does per row
@@ -949,7 +950,7 @@ func renderSpriteQuad(modelview mgl.Mat4, rp RenderParams) {
 		// Skip the draw call entirely if this quad is fully above or fully below the visible
 		// screen range - matches the tiled path's vertical visibility culling
 		if (0 > y1 || 0 > y4) && (y1 > float32(-sys.scrrect[3]) || y4 > float32(-sys.scrrect[3])) {
-			drawQuads(modelview, x1, y1, x2, y2, x3, y3, x4, y4, rp.tex.GetUV(), trapez)
+			drawQuads(modelview, x1, y1, x2, y2, x3, y3, x4, y4, rp.tex.GetUV(), trapez || rp.parallaxRows)
 		}
 	}
 }
@@ -1010,7 +1011,7 @@ func RenderSprite(rp RenderParams) {
 	gfx.SetUniformMatrix("projection", proj[:])
 	gfx.SetUniformI("isFlat", 0)
 	gfx.SetUniformI("mask", int(rp.mask))
-	gfx.SetUniformI("isTrapez", int(Btoi(Abs(Abs(rp.xts)-Abs(rp.xbs)) > 0.001)))
+	gfx.SetUniformI("isTrapez", int(Btoi(rp.parallaxRows || Abs(Abs(rp.xts)-Abs(rp.xbs)) > 0.001)))
 
 	gfx.SetUniformF("gray", spfx.gray)
 	gfx.SetUniformF("hue", spfx.hue)

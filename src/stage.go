@@ -855,6 +855,7 @@ func (bg backGround) drawTransformed(pos [2]float32, drawscl, bgscl, stglscl flo
 	// MUGEN applies the BG scale after rotation around the sprite's horizontal center
 	// Keep other parallax transformations on their existing paths
 	bg.anim.parallaxRot = false
+	bg.anim.parallaxRows = bg._type == BG_Parallax
 	if !applyTransform && bg._type == BG_Parallax {
 		_, v, angle := bg.anim.drawSub1(bg.rot.angle, facing)
 		hasWidth := bg.width[0] > 0 && bg.width[1] > 0
