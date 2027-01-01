@@ -19,11 +19,11 @@ import (
 )
 
 type ShaderProgram_GL33 struct {
-	program       uint32           // OpenGL handle
-	attributes    map[string]int32 // Attribute name to location
-	uniforms      map[string]int32 // Uniform name to location
-	textures      map[string]int   // Sampler name to texture unit
-	name          string           // For debugging
+	program       uint32                    // OpenGL handle
+	attributes    map[string]int32          // Attribute name to location
+	uniforms      map[string]*cachedUniform // Uniform name to location and last value
+	textures      map[string]int            // Sampler name to texture unit
+	name          string                    // For debugging
 	custom        bool
 	needsGrabPass bool
 }
@@ -50,7 +50,7 @@ func (r *Renderer_GL33) newShaderProgram(vert, frag, geo, name string, crashWhen
 	}
 	s = &ShaderProgram_GL33{program: prog, name: name}
 	s.attributes = make(map[string]int32)
-	s.uniforms = make(map[string]int32)
+	s.uniforms = make(map[string]*cachedUniform)
 	s.textures = make(map[string]int)
 
 	// Debug
@@ -81,7 +81,7 @@ func (s *ShaderProgram_GL33) RegisterUniforms(names ...string) {
 	r := gfx.(*Renderer_GL33)
 	for _, name := range names {
 		loc := gl.GetUniformLocation(s.program, s.glStr(name))
-		s.uniforms[name] = loc
+		s.uniforms[name] = &cachedUniform{loc: loc}
 
 		if r.debugMode && loc == -1 && !s.custom {
 			LogMessage("[GL Debug] Shader %v: Uniform '%s' not found!", s.name, name)
@@ -93,7 +93,7 @@ func (s *ShaderProgram_GL33) RegisterTextures(names ...string) {
 	r := gfx.(*Renderer_GL33)
 	for _, name := range names {
 		loc := gl.GetUniformLocation(s.program, s.glStr(name))
-		s.uniforms[name] = loc
+		s.uniforms[name] = &cachedUniform{loc: loc}
 		s.textures[name] = len(s.textures)
 
 		if r.debugMode && loc == -1 && !s.custom {
@@ -658,11 +658,6 @@ type GL33State struct {
 	boundTex            []boundTexture // Caches texture units to what's actually bound there. Sized per GPU
 	texCacheLastUsed    []uint64       // Sprite-only recency, for LRU eviction. Sized per GPU
 	texCacheTimer       uint64         // Increments on every sprite texture access
-	uniformICache       map[uint32]int32
-	uniformF1Cache      map[uint32]float32
-	uniformF2Cache      map[uint32][2]float32
-	uniformF3Cache      map[uint32][3]float32
-	uniformF4Cache      map[uint32][4]float32
 	useUV               bool
 	useNormal           bool
 	useTangent          bool
@@ -1093,13 +1088,6 @@ func (r *Renderer_GL33) InitStateCache() {
 	r.boundTex = make([]boundTexture, maxTex)
 	r.texCacheLastUsed = make([]uint64, maxTex)
 
-	// Initialize uniform cache
-	r.uniformICache = make(map[uint32]int32, 32)
-	r.uniformF1Cache = make(map[uint32]float32, 32)
-	r.uniformF2Cache = make(map[uint32][2]float32, 32)
-	r.uniformF3Cache = make(map[uint32][3]float32, 32)
-	r.uniformF4Cache = make(map[uint32][4]float32, 32)
-
 	// Initialize bound buffer cache
 	r.boundBuffers = make(map[uint32]uint32)
 }
@@ -1379,14 +1367,14 @@ func (r *Renderer_GL33) EndFrame() {
 		}
 
 		// set post-processing parameters
-		if loc, ok := postShader.uniforms["Texture_GL33"]; ok && loc >= 0 {
-			r.SetUniformISub(loc, 0)
+		if u, ok := postShader.uniforms["Texture_GL33"]; ok {
+			r.SetUniformISub(u, 0)
 		}
-		if loc, ok := postShader.uniforms["TextureSize"]; ok && loc >= 0 {
-			r.SetUniformFSub(loc, float32(width), float32(height))
+		if u, ok := postShader.uniforms["TextureSize"]; ok {
+			r.SetUniformFSub(u, float32(width), float32(height))
 		}
-		if loc, ok := postShader.uniforms["CurrentTime"]; ok && loc >= 0 {
-			r.SetUniformFSub(loc, float32(time))
+		if u, ok := postShader.uniforms["CurrentTime"]; ok {
+			r.SetUniformFSub(u, float32(time))
 		}
 
 		gl.TexParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, scaleMode)
@@ -1511,19 +1499,6 @@ func (r *Renderer_GL33) ChangeProgram(prog uint32) {
 		r.texCacheLastUsed[i] = 0
 	}
 	r.texCacheTimer = 1
-
-	/*
-		// No need to reset these anymore since the cache is now keyed to the spriteShader
-		for i := range r.uniformICache {
-			r.uniformICache[i] = -1e9
-		}
-		for i := range r.uniformF1Cache {
-			r.uniformF1Cache[i] = -1e9
-		}
-		for i := range r.uniformF3Cache {
-			r.uniformF3Cache[i] = -1e9
-		}
-	*/
 }
 
 func (r *Renderer_GL33) EnableBlending(eq BlendEquation, src, dst BlendFunc) {
@@ -1738,42 +1713,42 @@ func (r *Renderer_GL33) prepareModelPipeline(bufferIndex uint32, env *Environmen
 	r.bindBuffer(gl.ARRAY_BUFFER, r.modelVertexBuffer[bufferIndex])
 	r.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, r.modelIndexBuffer[bufferIndex])
 	if r.enableShadow {
-		loc, unit := r.modelShader.uniforms["shadowCubeMap"], r.modelShader.textures["shadowCubeMap"]
+		loc, unit := r.modelShader.uniforms["shadowCubeMap"].loc, r.modelShader.textures["shadowCubeMap"]
 		// fbo_shadow_cube_texture is a raw GL handle, not wrapped in a Texture_GL33
 		r.bindTextureToUnit(int32(unit), gl.TEXTURE_CUBE_MAP_ARRAY_ARB, nil, r.fbo_shadow_cube_texture)
 		gl.Uniform1i(loc, int32(unit))
 	}
 	if env != nil {
-		loc, unit := r.modelShader.uniforms["lambertianEnvSampler"], r.modelShader.textures["lambertianEnvSampler"]
+		loc, unit := r.modelShader.uniforms["lambertianEnvSampler"].loc, r.modelShader.textures["lambertianEnvSampler"]
 		r.bindTextureToUnit(int32(unit), gl.TEXTURE_CUBE_MAP, env.lambertianTexture.tex.(*Texture_GL33), 0)
 		gl.Uniform1i(loc, int32(unit))
-		loc, unit = r.modelShader.uniforms["GGXEnvSampler"], r.modelShader.textures["GGXEnvSampler"]
+		loc, unit = r.modelShader.uniforms["GGXEnvSampler"].loc, r.modelShader.textures["GGXEnvSampler"]
 		r.bindTextureToUnit(int32(unit), gl.TEXTURE_CUBE_MAP, env.GGXTexture.tex.(*Texture_GL33), 0)
 		gl.Uniform1i(loc, int32(unit))
-		loc, unit = r.modelShader.uniforms["GGXLUT"], r.modelShader.textures["GGXLUT"]
+		loc, unit = r.modelShader.uniforms["GGXLUT"].loc, r.modelShader.textures["GGXLUT"]
 		r.bindTextureToUnit(int32(unit), gl.TEXTURE_2D, env.GGXLUT.tex.(*Texture_GL33), 0)
 		gl.Uniform1i(loc, int32(unit))
 
-		loc = r.modelShader.uniforms["environmentIntensity"]
+		loc = r.modelShader.uniforms["environmentIntensity"].loc
 		gl.Uniform1f(loc, env.environmentIntensity)
-		loc = r.modelShader.uniforms["mipCount"]
+		loc = r.modelShader.uniforms["mipCount"].loc
 		gl.Uniform1i(loc, env.mipmapLevels)
-		loc = r.modelShader.uniforms["environmentRotation"]
+		loc = r.modelShader.uniforms["environmentRotation"].loc
 		rotationMatrix := mgl.Rotate3DX(math.Pi).Mul3(mgl.Rotate3DY(0.5 * math.Pi))
 		rotationM := rotationMatrix[:]
 		gl.UniformMatrix3fv(loc, 1, false, &rotationM[0])
 
 	} else {
-		loc, unit := r.modelShader.uniforms["lambertianEnvSampler"], r.modelShader.textures["lambertianEnvSampler"]
+		loc, unit := r.modelShader.uniforms["lambertianEnvSampler"].loc, r.modelShader.textures["lambertianEnvSampler"]
 		r.bindTextureToUnit(int32(unit), gl.TEXTURE_CUBE_MAP, nil, 0)
 		gl.Uniform1i(loc, int32(unit))
-		loc, unit = r.modelShader.uniforms["GGXEnvSampler"], r.modelShader.textures["GGXEnvSampler"]
+		loc, unit = r.modelShader.uniforms["GGXEnvSampler"].loc, r.modelShader.textures["GGXEnvSampler"]
 		r.bindTextureToUnit(int32(unit), gl.TEXTURE_CUBE_MAP, nil, 0)
 		gl.Uniform1i(loc, int32(unit))
-		loc, unit = r.modelShader.uniforms["GGXLUT"], r.modelShader.textures["GGXLUT"]
+		loc, unit = r.modelShader.uniforms["GGXLUT"].loc, r.modelShader.textures["GGXLUT"]
 		r.bindTextureToUnit(int32(unit), gl.TEXTURE_2D, nil, 0)
 		gl.Uniform1i(loc, int32(unit))
-		loc = r.modelShader.uniforms["environmentIntensity"]
+		loc = r.modelShader.uniforms["environmentIntensity"].loc
 		gl.Uniform1f(loc, 0)
 	}
 
@@ -1911,8 +1886,7 @@ func (r *Renderer_GL33) SetMeshOutlinePipeline(invertFrontFace bool, meshOutline
 	r.SetDepthTest(true)
 	r.SetDepthMask(true)
 
-	loc := r.modelShader.uniforms["meshOutline"]
-	gl.Uniform1f(loc, meshOutline)
+	r.SetUniformFSub(r.modelShader.uniforms["meshOutline"], meshOutline)
 }
 
 func (r *Renderer_GL33) ReleaseModelPipeline() {
@@ -2024,145 +1998,103 @@ func (r *Renderer_GL33) DisableScissor() {
 	}
 }
 
-func (r *Renderer_GL33) SetUniformISub(loc int32, val int32) {
-	if loc < 0 {
+func (r *Renderer_GL33) SetUniformISub(u *cachedUniform, val int32) {
+	if u.loc < 0 || (u.sent && u.i == val) {
 		return
 	}
+	u.sent, u.i = true, val
 
-	// Cached path for the sprite shader
-	if r.program == r.spriteShader.program {
-		key := (r.program << 16) | uint32(loc)
-		if old, exists := r.uniformICache[key]; exists && old == val {
-			return
-		}
-		r.uniformICache[key] = val
-	}
-
-	gl.Uniform1i(loc, val)
+	gl.Uniform1i(u.loc, val)
 }
 
-func (r *Renderer_GL33) SetUniformFSub(loc int32, values ...float32) {
-	if loc < 0 || len(values) == 0 {
+func (r *Renderer_GL33) SetUniformFSub(u *cachedUniform, values ...float32) {
+	if u.loc < 0 || len(values) == 0 {
 		return
 	}
 
-	// Cached path for sprite shader
-	if r.program == r.spriteShader.program {
-		key := (r.program << 16) | uint32(loc)
-
-		switch len(values) {
-		case 1:
-			if old, exists := r.uniformF1Cache[key]; exists && old == values[0] {
-				return
-			}
-			r.uniformF1Cache[key] = values[0]
-		case 2:
-			v2 := [2]float32{values[0], values[1]}
-			if old, exists := r.uniformF2Cache[key]; exists && old == v2 {
-				return
-			}
-			r.uniformF2Cache[key] = v2
-		case 3:
-			v3 := [3]float32{values[0], values[1], values[2]}
-			if old, exists := r.uniformF3Cache[key]; exists && old == v3 {
-				return
-			}
-			r.uniformF3Cache[key] = v3
-		case 4:
-			v4 := [4]float32{values[0], values[1], values[2], values[3]}
-			if old, exists := r.uniformF4Cache[key]; exists && old == v4 {
-				return
-			}
-			r.uniformF4Cache[key] = v4
-		}
+	var v [4]float32
+	copy(v[:], values)
+	if u.sent && u.f == v {
+		return
 	}
+	u.sent, u.f = true, v
 
-	// Uncached path
 	switch len(values) {
 	case 1:
-		gl.Uniform1f(loc, values[0])
+		gl.Uniform1f(u.loc, values[0])
 	case 2:
-		gl.Uniform2f(loc, values[0], values[1])
+		gl.Uniform2f(u.loc, values[0], values[1])
 	case 3:
-		gl.Uniform3f(loc, values[0], values[1], values[2])
+		gl.Uniform3f(u.loc, values[0], values[1], values[2])
 	case 4:
-		gl.Uniform4f(loc, values[0], values[1], values[2], values[3])
+		gl.Uniform4f(u.loc, values[0], values[1], values[2], values[3])
 	}
 }
 
-func (r *Renderer_GL33) SetUniformFvSub(loc int32, values []float32) {
-	if loc < 0 || len(values) == 0 {
+func (r *Renderer_GL33) SetUniformFvSub(u *cachedUniform, values []float32) {
+	if u.loc < 0 || len(values) == 0 {
 		return
 	}
 
 	switch len(values) {
 	case 1, 2, 3, 4:
-		r.SetUniformFSub(loc, values...)
+		r.SetUniformFSub(u, values...)
 	case 8:
-		gl.Uniform4fv(loc, 2, &values[0])
+		gl.Uniform4fv(u.loc, 2, &values[0])
 	default:
-		gl.Uniform1fv(loc, int32(len(values)), &values[0])
+		gl.Uniform1fv(u.loc, int32(len(values)), &values[0])
 	}
 }
 
-func (r *Renderer_GL33) uniformLoc(s *ShaderProgram_GL33, name string) int32 {
-	loc, ok := s.uniforms[name]
+func (r *Renderer_GL33) getUniform(s *ShaderProgram_GL33, name string) *cachedUniform {
+	u, ok := s.uniforms[name]
 	if !ok {
-		// Would otherwise write to location 0. Only engine code picks these names
+		// Only engine code picks these names
 		panic(fmt.Sprintf("Uniform '%s' not registered in %s", name, s.name))
 	}
-	return loc
+	return u
 }
 
 func (r *Renderer_GL33) SetUniformI(name string, val int) {
-	loc := r.uniformLoc(r.currentProgram, name)
-	r.SetUniformISub(loc, int32(val))
+	u := r.getUniform(r.currentProgram, name)
+	r.SetUniformISub(u, int32(val))
 }
 
 func (r *Renderer_GL33) SetUniformF(name string, values ...float32) {
-	loc := r.uniformLoc(r.currentProgram, name)
-	r.SetUniformFSub(loc, values...)
+	u := r.getUniform(r.currentProgram, name)
+	r.SetUniformFSub(u, values...)
 }
 
 func (r *Renderer_GL33) SetUniformFv(name string, values []float32) {
-	loc := r.uniformLoc(r.currentProgram, name)
-	r.SetUniformFvSub(loc, values)
+	u := r.getUniform(r.currentProgram, name)
+	r.SetUniformFvSub(u, values)
 }
 
 // Caching matrices is as expensive as direct function calls
 func (r *Renderer_GL33) SetUniformMatrix(name string, value []float32) {
-	loc := r.uniformLoc(r.currentProgram, name)
+	loc := r.getUniform(r.currentProgram, name).loc
 	if loc >= 0 {
 		gl.UniformMatrix4fv(loc, 1, false, &value[0])
 	}
 }
 
 func (r *Renderer_GL33) SetModelUniformI(name string, val int) {
-	loc := r.uniformLoc(r.modelShader, name)
-	if loc < 0 {
-		return
-	}
-	r.SetUniformISub(loc, int32(val))
+	u := r.getUniform(r.modelShader, name)
+	r.SetUniformISub(u, int32(val))
 }
 
 func (r *Renderer_GL33) SetModelUniformF(name string, values ...float32) {
-	loc := r.uniformLoc(r.modelShader, name)
-	if loc < 0 {
-		return
-	}
-	r.SetUniformFSub(loc, values...)
+	u := r.getUniform(r.modelShader, name)
+	r.SetUniformFSub(u, values...)
 }
 
 func (r *Renderer_GL33) SetModelUniformFv(name string, values []float32) {
-	loc := r.uniformLoc(r.modelShader, name)
-	if loc < 0 {
-		return
-	}
-	r.SetUniformFvSub(loc, values)
+	u := r.getUniform(r.modelShader, name)
+	r.SetUniformFvSub(u, values)
 }
 
 func (r *Renderer_GL33) SetModelUniformMatrix(name string, value []float32) {
-	loc := r.uniformLoc(r.modelShader, name)
+	loc := r.getUniform(r.modelShader, name).loc
 	if loc < 0 {
 		return
 	}
@@ -2170,7 +2102,7 @@ func (r *Renderer_GL33) SetModelUniformMatrix(name string, value []float32) {
 }
 
 func (r *Renderer_GL33) SetModelUniformMatrix3(name string, value []float32) {
-	loc := r.uniformLoc(r.modelShader, name)
+	loc := r.getUniform(r.modelShader, name).loc
 	if loc < 0 {
 		return
 	}
@@ -2178,31 +2110,22 @@ func (r *Renderer_GL33) SetModelUniformMatrix3(name string, value []float32) {
 }
 
 func (r *Renderer_GL33) SetShadowMapUniformI(name string, val int) {
-	loc := r.uniformLoc(r.shadowMapShader, name)
-	if loc < 0 {
-		return
-	}
-	r.SetUniformISub(loc, int32(val))
+	u := r.getUniform(r.shadowMapShader, name)
+	r.SetUniformISub(u, int32(val))
 }
 
 func (r *Renderer_GL33) SetShadowMapUniformF(name string, values ...float32) {
-	loc := r.uniformLoc(r.shadowMapShader, name)
-	if loc < 0 {
-		return
-	}
-	r.SetUniformFSub(loc, values...)
+	u := r.getUniform(r.shadowMapShader, name)
+	r.SetUniformFSub(u, values...)
 }
 
 func (r *Renderer_GL33) SetShadowMapUniformFv(name string, values []float32) {
-	loc := r.uniformLoc(r.shadowMapShader, name)
-	if loc < 0 {
-		return
-	}
-	r.SetUniformFvSub(loc, values)
+	u := r.getUniform(r.shadowMapShader, name)
+	r.SetUniformFvSub(u, values)
 }
 
 func (r *Renderer_GL33) SetShadowMapUniformMatrix(name string, value []float32) {
-	loc := r.uniformLoc(r.shadowMapShader, name)
+	loc := r.getUniform(r.shadowMapShader, name).loc
 	if loc < 0 {
 		return
 	}
@@ -2210,7 +2133,7 @@ func (r *Renderer_GL33) SetShadowMapUniformMatrix(name string, value []float32) 
 }
 
 func (r *Renderer_GL33) SetShadowMapUniformMatrix3(name string, value []float32) {
-	loc := r.uniformLoc(r.shadowMapShader, name)
+	loc := r.getUniform(r.shadowMapShader, name).loc
 	if loc < 0 {
 		return
 	}
@@ -2233,29 +2156,29 @@ func (r *Renderer_GL33) SetActiveTexture0() {
 
 // Checks what texture is bound where before wasting time rebinding them
 // Every program skips redundant binds. Sprite shader also uses a LRU system that allows it to use all texture slots for caching
-func (r *Renderer_GL33) SetTextureSub(uMap map[string]int32, tMap map[string]int, name string, tex Texture) {
+func (r *Renderer_GL33) SetTextureSub(uMap map[string]*cachedUniform, tMap map[string]int, name string, tex Texture) {
 	t := tex.(*Texture_GL33)
-	loc, ok := uMap[name]
+	u, ok := uMap[name]
 	if !ok {
-		// Would otherwise write to location 0. Only engine code picks these names
+		// Only engine code picks these names
 		panic(fmt.Sprintf("Texture uniform '%s' not registered", name))
 	}
 	switch name {
 	case "tex":
-		if loc, ok := uMap["spriteUV"]; ok {
-			gl.Uniform4f(loc, t.uvst[0], t.uvst[1], t.uvst[2], t.uvst[3])
+		if uv, ok := uMap["spriteUV"]; ok {
+			r.SetUniformFvSub(uv, t.uvst[:])
 		}
 	case "pal":
-		if loc, ok := uMap["palUV"]; ok {
-			gl.Uniform4f(loc, t.uvst[0], t.uvst[1], t.uvst[2], t.uvst[3])
+		if uv, ok := uMap["palUV"]; ok {
+			r.SetUniformFvSub(uv, t.uvst[:])
 		}
 	case "tex1":
-		if loc, ok := uMap["tex1UV"]; ok {
-			gl.Uniform4f(loc, t.uvst[0], t.uvst[1], t.uvst[2], t.uvst[3])
+		if uv, ok := uMap["tex1UV"]; ok {
+			r.SetUniformFvSub(uv, t.uvst[:])
 		}
 	case "tex2":
-		if loc, ok := uMap["tex2UV"]; ok {
-			gl.Uniform4f(loc, t.uvst[0], t.uvst[1], t.uvst[2], t.uvst[3])
+		if uv, ok := uMap["tex2UV"]; ok {
+			r.SetUniformFvSub(uv, t.uvst[:])
 		}
 	}
 
@@ -2272,7 +2195,7 @@ func (r *Renderer_GL33) SetTextureSub(uMap map[string]int32, tMap map[string]int
 		for i, bound := range r.boundTex {
 			if bound.tex == t.owner() {
 				r.texCacheLastUsed[i] = r.texCacheTimer
-				r.SetUniformISub(loc, int32(i))
+				r.SetUniformISub(u, int32(i))
 				return
 			}
 
@@ -2288,7 +2211,7 @@ func (r *Renderer_GL33) SetTextureSub(uMap map[string]int32, tMap map[string]int
 		r.texCacheLastUsed[oldestUnit] = r.texCacheTimer
 
 		// Update uniform
-		r.SetUniformISub(loc, oldestUnit)
+		r.SetUniformISub(u, oldestUnit)
 		return
 	}
 
@@ -2296,7 +2219,7 @@ func (r *Renderer_GL33) SetTextureSub(uMap map[string]int32, tMap map[string]int
 	// No LRU needed, but still skip a redundant rebind
 	fixedUnit := uint32(tMap[name])
 	r.bindTextureToUnit(int32(fixedUnit), gl.TEXTURE_2D, t, 0)
-	r.SetUniformISub(loc, int32(fixedUnit))
+	r.SetUniformISub(u, int32(fixedUnit))
 }
 
 func (r *Renderer_GL33) SetTexture(name string, tex Texture) {
@@ -2322,8 +2245,8 @@ func (r *Renderer_GL33) SetShadowFrameCubeTexture(i uint32) {
 func (r *Renderer_GL33) SetVertexData(values ...float32) {
 	// Vertices come from the buffer, not the quad uniform
 	if r.currentProgram != nil {
-		if loc, ok := r.currentProgram.uniforms["useQuad"]; ok {
-			r.SetUniformISub(loc, 0)
+		if u, ok := r.currentProgram.uniforms["useQuad"]; ok {
+			r.SetUniformISub(u, 0)
 		}
 	}
 
@@ -2358,11 +2281,11 @@ func (r *Renderer_GL33) SetVertexData(values ...float32) {
 
 // Sends a single quad through uniforms to skip a vertex buffer upload per sprite
 func (r *Renderer_GL33) SetQuadVertices(v *[16]float32) {
-	if loc, ok := r.currentProgram.uniforms["quad"]; ok && loc >= 0 {
-		gl.Uniform4fv(loc, 4, &v[0])
+	if u, ok := r.currentProgram.uniforms["quad"]; ok && u.loc >= 0 {
+		gl.Uniform4fv(u.loc, 4, &v[0])
 	}
-	if loc, ok := r.currentProgram.uniforms["useQuad"]; ok {
-		r.SetUniformISub(loc, 1)
+	if u, ok := r.currentProgram.uniforms["useQuad"]; ok {
+		r.SetUniformISub(u, 1)
 	}
 }
 
@@ -2437,7 +2360,7 @@ func (r *Renderer_GL33) RenderCubeMap(envTex Texture, cubeTex Texture) {
 	//r.bindBuffer(gl.ARRAY_BUFFER, r.vertexBuffer)
 	//gl.BufferData(gl.ARRAY_BUFFER, len(data), unsafe.Pointer(&data[0]), gl.STATIC_DRAW)
 
-	loc, unit := r.panoramaToCubeMapShader.uniforms["panorama"], r.panoramaToCubeMapShader.textures["panorama"]
+	loc, unit := r.panoramaToCubeMapShader.uniforms["panorama"].loc, r.panoramaToCubeMapShader.textures["panorama"]
 	r.bindTextureToUnit(int32(unit), gl.TEXTURE_2D, envTexture, 0)
 	gl.Uniform1i(loc, int32(unit))
 
@@ -2445,7 +2368,7 @@ func (r *Renderer_GL33) RenderCubeMap(envTex Texture, cubeTex Texture) {
 		gl.FramebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, uint32(gl.TEXTURE_CUBE_MAP_POSITIVE_X+i), cubeTexture.handle, 0)
 
 		gl.Clear(gl.COLOR_BUFFER_BIT)
-		loc := r.panoramaToCubeMapShader.uniforms["currentFace"]
+		loc := r.panoramaToCubeMapShader.uniforms["currentFace"].loc
 		gl.Uniform1i(loc, int32(i))
 
 		gl.DrawArrays(gl.TRIANGLE_STRIP, 0, 4)
@@ -2483,24 +2406,24 @@ func (r *Renderer_GL33) RenderFilteredCubeMapPart(distribution int32, cubeTex Te
 	//r.bindBuffer(gl.ARRAY_BUFFER, r.vertexBuffer)
 	//gl.BufferData(gl.ARRAY_BUFFER, len(data), unsafe.Pointer(&data[0]), gl.STATIC_DRAW)
 
-	loc, unit := r.cubemapFilteringShader.uniforms["cubeMap"], r.cubemapFilteringShader.textures["cubeMap"]
+	loc, unit := r.cubemapFilteringShader.uniforms["cubeMap"].loc, r.cubemapFilteringShader.textures["cubeMap"]
 	r.bindTextureToUnit(int32(unit), gl.TEXTURE_CUBE_MAP, cubeTexture, 0)
 	gl.Uniform1i(loc, int32(unit))
-	loc = r.cubemapFilteringShader.uniforms["sampleCount"]
+	loc = r.cubemapFilteringShader.uniforms["sampleCount"].loc
 	gl.Uniform1i(loc, sampleCount)
-	loc = r.cubemapFilteringShader.uniforms["distribution"]
+	loc = r.cubemapFilteringShader.uniforms["distribution"].loc
 	gl.Uniform1i(loc, distribution)
-	loc = r.cubemapFilteringShader.uniforms["width"]
+	loc = r.cubemapFilteringShader.uniforms["width"].loc
 	gl.Uniform1i(loc, textureSize)
-	loc = r.cubemapFilteringShader.uniforms["roughness"]
+	loc = r.cubemapFilteringShader.uniforms["roughness"].loc
 	gl.Uniform1f(loc, roughness)
-	loc = r.cubemapFilteringShader.uniforms["intensityScale"]
+	loc = r.cubemapFilteringShader.uniforms["intensityScale"].loc
 	gl.Uniform1f(loc, 1)
-	loc = r.cubemapFilteringShader.uniforms["isLUT"]
+	loc = r.cubemapFilteringShader.uniforms["isLUT"].loc
 	gl.Uniform1i(loc, 0)
 
 	gl.FramebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, uint32(gl.TEXTURE_CUBE_MAP_POSITIVE_X+face), filteredTexture.handle, mipmapLevel)
-	loc = r.cubemapFilteringShader.uniforms["currentFace"]
+	loc = r.cubemapFilteringShader.uniforms["currentFace"].loc
 	gl.Uniform1i(loc, face)
 	r.drawEnvRows(currentTextureSize, y, rows)
 
@@ -2530,22 +2453,22 @@ func (r *Renderer_GL33) RenderLUTPart(distribution int32, cubeTex Texture, lutTe
 	//r.bindBuffer(gl.ARRAY_BUFFER, r.vertexBuffer)
 	//gl.BufferData(gl.ARRAY_BUFFER, len(data), unsafe.Pointer(&data[0]), gl.STATIC_DRAW)
 
-	loc, unit := r.cubemapFilteringShader.uniforms["cubeMap"], r.cubemapFilteringShader.textures["cubeMap"]
+	loc, unit := r.cubemapFilteringShader.uniforms["cubeMap"].loc, r.cubemapFilteringShader.textures["cubeMap"]
 	r.bindTextureToUnit(int32(unit), gl.TEXTURE_CUBE_MAP, cubeTexture, 0)
 	gl.Uniform1i(loc, int32(unit))
-	loc = r.cubemapFilteringShader.uniforms["sampleCount"]
+	loc = r.cubemapFilteringShader.uniforms["sampleCount"].loc
 	gl.Uniform1i(loc, sampleCount)
-	loc = r.cubemapFilteringShader.uniforms["distribution"]
+	loc = r.cubemapFilteringShader.uniforms["distribution"].loc
 	gl.Uniform1i(loc, distribution)
-	loc = r.cubemapFilteringShader.uniforms["width"]
+	loc = r.cubemapFilteringShader.uniforms["width"].loc
 	gl.Uniform1i(loc, textureSize)
-	loc = r.cubemapFilteringShader.uniforms["roughness"]
+	loc = r.cubemapFilteringShader.uniforms["roughness"].loc
 	gl.Uniform1f(loc, 0)
-	loc = r.cubemapFilteringShader.uniforms["intensityScale"]
+	loc = r.cubemapFilteringShader.uniforms["intensityScale"].loc
 	gl.Uniform1f(loc, 1)
-	loc = r.cubemapFilteringShader.uniforms["currentFace"]
+	loc = r.cubemapFilteringShader.uniforms["currentFace"].loc
 	gl.Uniform1i(loc, 0)
-	loc = r.cubemapFilteringShader.uniforms["isLUT"]
+	loc = r.cubemapFilteringShader.uniforms["isLUT"].loc
 	gl.Uniform1i(loc, 1)
 
 	// Reuses the same unit as "cubeMap" but a different target
@@ -2665,8 +2588,8 @@ func (r *Renderer_GL33) SetCustomUniforms(params [16]float32) {
 	if r.currentProgram == nil {
 		return
 	}
-	if loc, ok := r.currentProgram.uniforms["param"]; ok && loc >= 0 {
-		gl.Uniform1fv(loc, 16, &params[0])
+	if u, ok := r.currentProgram.uniforms["param"]; ok && u.loc >= 0 {
+		gl.Uniform1fv(u.loc, 16, &params[0])
 	}
 }
 

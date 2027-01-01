@@ -163,6 +163,15 @@ func (n *glTextureNames) release(deleteTextures func(int32, *uint32)) {
 	}
 }
 
+// Remembers the last value sent to a uniform, to skip sending it again
+// Each shader keeps its own values, so they stay valid when the shader changes
+type cachedUniform struct {
+	loc  int32
+	sent bool // False until the first value is sent
+	i    int32
+	f    [4]float32
+}
+
 //go:embed shaders/sprite.vert.glsl
 var vertShader string
 

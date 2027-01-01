@@ -22,10 +22,10 @@ var webgl2StartTime = time.Now()
 // ShaderProgram_WebGL2
 
 type ShaderProgram_WebGL2 struct {
-	program       uint32           // binding-side handle
-	attributes    map[string]int32 // Attribute name to location
-	uniforms      map[string]int32 // Uniform name to location
-	textures      map[string]int   // Sampler name to texture unit
+	program       uint32                    // binding-side handle
+	attributes    map[string]int32          // Attribute name to location
+	uniforms      map[string]*cachedUniform // Uniform name to location and last value
+	textures      map[string]int            // Sampler name to texture unit
 	needsGrabPass bool
 }
 
@@ -46,7 +46,7 @@ func (r *Renderer_WebGL2) newShaderProgram(vert, frag, name string) (*ShaderProg
 	return &ShaderProgram_WebGL2{
 		program:    prog,
 		attributes: make(map[string]int32),
-		uniforms:   make(map[string]int32),
+		uniforms:   make(map[string]*cachedUniform),
 		textures:   make(map[string]int),
 	}, nil
 }
@@ -59,13 +59,13 @@ func (s *ShaderProgram_WebGL2) RegisterAttributes(names ...string) {
 
 func (s *ShaderProgram_WebGL2) RegisterUniforms(names ...string) {
 	for _, name := range names {
-		s.uniforms[name] = glGetUniformLocation(s.program, name)
+		s.uniforms[name] = &cachedUniform{loc: glGetUniformLocation(s.program, name)}
 	}
 }
 
 func (s *ShaderProgram_WebGL2) RegisterTextures(names ...string) {
 	for _, name := range names {
-		s.uniforms[name] = glGetUniformLocation(s.program, name)
+		s.uniforms[name] = &cachedUniform{loc: glGetUniformLocation(s.program, name)}
 		s.textures[name] = len(s.textures)
 	}
 }
@@ -534,11 +534,6 @@ type WebGL2State struct {
 	texCacheHandles     []uint32 // WebGL handles are unique within the context.
 	texCacheLastUsed    []uint64 // Timer value when the slot was last used. Sized per GPU
 	texCacheTimer       uint64   // Increments on every texture access
-	uniformICache       map[uint32]int32
-	uniformF1Cache      map[uint32]float32
-	uniformF2Cache      map[uint32][2]float32
-	uniformF3Cache      map[uint32][3]float32
-	uniformF4Cache      map[uint32][4]float32
 	useUV               bool
 	useNormal           bool
 	useTangent          bool
@@ -859,13 +854,6 @@ func (r *Renderer_WebGL2) InitStateCache() {
 	// Initialize sprite texture cache
 	r.texCacheHandles = make([]uint32, maxTex)
 	r.texCacheLastUsed = make([]uint64, maxTex)
-
-	// Initialize uniform cache
-	r.uniformICache = make(map[uint32]int32, 32)
-	r.uniformF1Cache = make(map[uint32]float32, 32)
-	r.uniformF2Cache = make(map[uint32][2]float32, 32)
-	r.uniformF3Cache = make(map[uint32][3]float32, 32)
-	r.uniformF4Cache = make(map[uint32][4]float32, 32)
 }
 
 func (r *Renderer_WebGL2) IsModelEnabled() bool {
@@ -936,14 +924,14 @@ func (r *Renderer_WebGL2) EndFrame() {
 		glClear(gl_COLOR_BUFFER_BIT)
 
 		// set post-processing parameters
-		if loc, ok := postShader.uniforms["Texture"]; ok && loc >= 0 {
-			r.SetUniformISub(loc, 0)
+		if u, ok := postShader.uniforms["Texture"]; ok {
+			r.SetUniformISub(u, 0)
 		}
-		if loc, ok := postShader.uniforms["TextureSize"]; ok && loc >= 0 {
-			r.SetUniformFSub(loc, float32(width), float32(height))
+		if u, ok := postShader.uniforms["TextureSize"]; ok {
+			r.SetUniformFSub(u, float32(width), float32(height))
 		}
-		if loc, ok := postShader.uniforms["CurrentTime"]; ok && loc >= 0 {
-			r.SetUniformFSub(loc, curTime)
+		if u, ok := postShader.uniforms["CurrentTime"]; ok {
+			r.SetUniformFSub(u, curTime)
 		}
 
 		glTexParameteri(gl_TEXTURE_2D, gl_TEXTURE_MAG_FILTER, scaleMode)
@@ -1170,40 +1158,40 @@ func (r *Renderer_WebGL2) prepareModelPipeline(bufferIndex uint32, env *Environm
 	glBindBuffer(gl_ELEMENT_ARRAY_BUFFER, r.modelIndexBuffer[bufferIndex])
 
 	if env != nil && glHasColorBufferFloat {
-		loc, unit := r.modelShader.uniforms["lambertianEnvSampler"], r.modelShader.textures["lambertianEnvSampler"]
+		loc, unit := r.modelShader.uniforms["lambertianEnvSampler"].loc, r.modelShader.textures["lambertianEnvSampler"]
 		glActiveTexture(uint32(gl_TEXTURE0 + unit))
 		glBindTexture(gl_TEXTURE_CUBE_MAP, env.lambertianTexture.tex.(*Texture_WebGL2).handle)
 		glUniform1i(loc, int32(unit))
-		loc, unit = r.modelShader.uniforms["GGXEnvSampler"], r.modelShader.textures["GGXEnvSampler"]
+		loc, unit = r.modelShader.uniforms["GGXEnvSampler"].loc, r.modelShader.textures["GGXEnvSampler"]
 		glActiveTexture(uint32(gl_TEXTURE0 + unit))
 		glBindTexture(gl_TEXTURE_CUBE_MAP, env.GGXTexture.tex.(*Texture_WebGL2).handle)
 		glUniform1i(loc, int32(unit))
-		loc, unit = r.modelShader.uniforms["GGXLUT"], r.modelShader.textures["GGXLUT"]
+		loc, unit = r.modelShader.uniforms["GGXLUT"].loc, r.modelShader.textures["GGXLUT"]
 		glActiveTexture(uint32(gl_TEXTURE0 + unit))
 		glBindTexture(gl_TEXTURE_2D, env.GGXLUT.tex.(*Texture_WebGL2).handle)
 		glUniform1i(loc, int32(unit))
 
-		loc = r.modelShader.uniforms["environmentIntensity"]
+		loc = r.modelShader.uniforms["environmentIntensity"].loc
 		glUniform1f(loc, env.environmentIntensity)
-		loc = r.modelShader.uniforms["mipCount"]
+		loc = r.modelShader.uniforms["mipCount"].loc
 		glUniform1i(loc, env.mipmapLevels)
-		loc = r.modelShader.uniforms["environmentRotation"]
+		loc = r.modelShader.uniforms["environmentRotation"].loc
 		rotationMatrix := mgl.Rotate3DX(math.Pi).Mul3(mgl.Rotate3DY(0.5 * math.Pi))
 		glUniformMatrix3fv(loc, rotationMatrix[:])
 	} else {
-		loc, unit := r.modelShader.uniforms["lambertianEnvSampler"], r.modelShader.textures["lambertianEnvSampler"]
+		loc, unit := r.modelShader.uniforms["lambertianEnvSampler"].loc, r.modelShader.textures["lambertianEnvSampler"]
 		glActiveTexture(uint32(gl_TEXTURE0 + unit))
 		glBindTexture(gl_TEXTURE_CUBE_MAP, 0)
 		glUniform1i(loc, int32(unit))
-		loc, unit = r.modelShader.uniforms["GGXEnvSampler"], r.modelShader.textures["GGXEnvSampler"]
+		loc, unit = r.modelShader.uniforms["GGXEnvSampler"].loc, r.modelShader.textures["GGXEnvSampler"]
 		glActiveTexture(uint32(gl_TEXTURE0 + unit))
 		glBindTexture(gl_TEXTURE_CUBE_MAP, 0)
 		glUniform1i(loc, int32(unit))
-		loc, unit = r.modelShader.uniforms["GGXLUT"], r.modelShader.textures["GGXLUT"]
+		loc, unit = r.modelShader.uniforms["GGXLUT"].loc, r.modelShader.textures["GGXLUT"]
 		glActiveTexture(uint32(gl_TEXTURE0 + unit))
 		glBindTexture(gl_TEXTURE_2D, 0)
 		glUniform1i(loc, int32(unit))
-		loc = r.modelShader.uniforms["environmentIntensity"]
+		loc = r.modelShader.uniforms["environmentIntensity"].loc
 		glUniform1f(loc, 0)
 	}
 
@@ -1322,7 +1310,7 @@ func (r *Renderer_WebGL2) SetMeshOutlinePipeline(invertFrontFace bool, meshOutli
 	r.SetDepthTest(true)
 	r.SetDepthMask(true)
 
-	glUniform1f(r.modelShader.uniforms["meshOutline"], meshOutline)
+	r.SetUniformFSub(r.modelShader.uniforms["meshOutline"], meshOutline)
 }
 
 func (r *Renderer_WebGL2) ReleaseModelPipeline() {
@@ -1395,145 +1383,111 @@ func (r *Renderer_WebGL2) DisableScissor() {
 	}
 }
 
-func (r *Renderer_WebGL2) SetUniformISub(loc int32, val int32) {
-	if loc < 0 {
+func (r *Renderer_WebGL2) SetUniformISub(u *cachedUniform, val int32) {
+	if u.loc < 0 || (u.sent && u.i == val) {
 		return
 	}
+	u.sent, u.i = true, val
 
-	// Cached path for the sprite shader
-	if r.spriteShader != nil && r.program == r.spriteShader.program {
-		key := (r.program << 16) | uint32(loc)
-		if old, exists := r.uniformICache[key]; exists && old == val {
-			return
-		}
-		r.uniformICache[key] = val
-	}
-
-	glUniform1i(loc, val)
+	glUniform1i(u.loc, val)
 }
 
-func (r *Renderer_WebGL2) SetUniformFSub(loc int32, values ...float32) {
-	if loc < 0 || len(values) == 0 {
+func (r *Renderer_WebGL2) SetUniformFSub(u *cachedUniform, values ...float32) {
+	if u.loc < 0 || len(values) == 0 {
 		return
 	}
 
-	// Cached path for the sprite shader
-	if r.spriteShader != nil && r.program == r.spriteShader.program {
-		key := (r.program << 16) | uint32(loc)
-
-		switch len(values) {
-		case 1:
-			if old, exists := r.uniformF1Cache[key]; exists && old == values[0] {
-				return
-			}
-			r.uniformF1Cache[key] = values[0]
-		case 2:
-			v2 := [2]float32{values[0], values[1]}
-			if old, exists := r.uniformF2Cache[key]; exists && old == v2 {
-				return
-			}
-			r.uniformF2Cache[key] = v2
-		case 3:
-			v3 := [3]float32{values[0], values[1], values[2]}
-			if old, exists := r.uniformF3Cache[key]; exists && old == v3 {
-				return
-			}
-			r.uniformF3Cache[key] = v3
-		case 4:
-			v4 := [4]float32{values[0], values[1], values[2], values[3]}
-			if old, exists := r.uniformF4Cache[key]; exists && old == v4 {
-				return
-			}
-			r.uniformF4Cache[key] = v4
-		}
+	var v [4]float32
+	copy(v[:], values)
+	if u.sent && u.f == v {
+		return
 	}
+	u.sent, u.f = true, v
 
-	// Uncached path
 	switch len(values) {
 	case 1:
-		glUniform1f(loc, values[0])
+		glUniform1f(u.loc, values[0])
 	case 2:
-		glUniform2f(loc, values[0], values[1])
+		glUniform2f(u.loc, values[0], values[1])
 	case 3:
-		glUniform3f(loc, values[0], values[1], values[2])
+		glUniform3f(u.loc, values[0], values[1], values[2])
 	case 4:
-		glUniform4f(loc, values[0], values[1], values[2], values[3])
+		glUniform4f(u.loc, values[0], values[1], values[2], values[3])
 	}
 }
 
-func (r *Renderer_WebGL2) SetUniformFvSub(loc int32, values []float32) {
-	if loc < 0 || len(values) == 0 {
+func (r *Renderer_WebGL2) SetUniformFvSub(u *cachedUniform, values []float32) {
+	if u.loc < 0 || len(values) == 0 {
 		return
 	}
 
 	switch len(values) {
 	case 1, 2, 3, 4:
-		r.SetUniformFSub(loc, values...)
+		r.SetUniformFSub(u, values...)
 	case 8:
-		glUniform4fv(loc, values)
+		glUniform4fv(u.loc, values)
 	default:
-		glUniform1fv(loc, values)
+		glUniform1fv(u.loc, values)
 	}
 }
 
+// Names this backend doesn't register, such as the shadow ones, are skipped instead of crashing
+func (r *Renderer_WebGL2) getUniform(s *ShaderProgram_WebGL2, name string) *cachedUniform {
+	if u, ok := s.uniforms[name]; ok {
+		return u
+	}
+	return &cachedUniform{loc: -1}
+}
+
 func (r *Renderer_WebGL2) SetUniformI(name string, val int) {
-	loc := r.currentProgram.uniforms[name]
-	r.SetUniformISub(loc, int32(val))
+	u := r.getUniform(r.currentProgram, name)
+	r.SetUniformISub(u, int32(val))
 }
 
 func (r *Renderer_WebGL2) SetUniformF(name string, values ...float32) {
-	loc := r.currentProgram.uniforms[name]
-	r.SetUniformFSub(loc, values...)
+	u := r.getUniform(r.currentProgram, name)
+	r.SetUniformFSub(u, values...)
 }
 
 func (r *Renderer_WebGL2) SetUniformFv(name string, values []float32) {
-	loc := r.currentProgram.uniforms[name]
-	r.SetUniformFvSub(loc, values)
+	u := r.getUniform(r.currentProgram, name)
+	r.SetUniformFvSub(u, values)
 }
 
 // Caching matrices is as expensive as direct function calls
 func (r *Renderer_WebGL2) SetUniformMatrix(name string, value []float32) {
-	loc, ok := r.currentProgram.uniforms[name]
-	if ok && loc >= 0 {
+	loc := r.getUniform(r.currentProgram, name).loc
+	if loc >= 0 {
 		glUniformMatrix4fv(loc, value)
 	}
 }
 
 func (r *Renderer_WebGL2) SetModelUniformI(name string, val int) {
-	loc, ok := r.modelShader.uniforms[name]
-	if !ok || loc < 0 {
-		return
-	}
-	r.SetUniformISub(loc, int32(val))
+	u := r.getUniform(r.modelShader, name)
+	r.SetUniformISub(u, int32(val))
 }
 
 func (r *Renderer_WebGL2) SetModelUniformF(name string, values ...float32) {
-	loc, ok := r.modelShader.uniforms[name]
-	if !ok || loc < 0 {
-		return
-	}
-	r.SetUniformFSub(loc, values...)
+	u := r.getUniform(r.modelShader, name)
+	r.SetUniformFSub(u, values...)
 }
 
 func (r *Renderer_WebGL2) SetModelUniformFv(name string, values []float32) {
-	loc, ok := r.modelShader.uniforms[name]
-	if !ok || loc < 0 {
-		return
-	}
-	r.SetUniformFvSub(loc, values)
+	u := r.getUniform(r.modelShader, name)
+	r.SetUniformFvSub(u, values)
 }
 
 func (r *Renderer_WebGL2) SetModelUniformMatrix(name string, value []float32) {
-	loc, ok := r.modelShader.uniforms[name]
-	if !ok || loc < 0 {
+	loc := r.getUniform(r.modelShader, name).loc
+	if loc < 0 {
 		return
 	}
 	glUniformMatrix4fv(loc, value)
 }
 
 func (r *Renderer_WebGL2) SetModelUniformMatrix3(name string, value []float32) {
-	loc, ok := r.modelShader.uniforms[name]
-	if !ok || loc < 0 {
+	loc := r.getUniform(r.modelShader, name).loc
+	if loc < 0 {
 		return
 	}
 	glUniformMatrix3fv(loc, value)
@@ -1550,29 +1504,29 @@ func (r *Renderer_WebGL2) SetActiveTexture0() {
 	}
 }
 
-func (r *Renderer_WebGL2) SetTextureSub(uMap map[string]int32, tMap map[string]int, name string, tex Texture) {
+func (r *Renderer_WebGL2) SetTextureSub(uMap map[string]*cachedUniform, tMap map[string]int, name string, tex Texture) {
 	t := tex.(*Texture_WebGL2)
-	loc, ok := uMap[name]
+	u, ok := uMap[name]
 	if !ok {
-		// Would otherwise write to location 0. Only engine code picks these names
+		// Only engine code picks these names
 		panic(fmt.Sprintf("Texture uniform '%s' not registered", name))
 	}
 	switch name {
 	case "tex":
-		if loc, ok := uMap["spriteUV"]; ok {
-			r.SetUniformFSub(loc, t.uvst[0], t.uvst[1], t.uvst[2], t.uvst[3])
+		if uv, ok := uMap["spriteUV"]; ok {
+			r.SetUniformFvSub(uv, t.uvst[:])
 		}
 	case "pal":
-		if loc, ok := uMap["palUV"]; ok {
-			r.SetUniformFSub(loc, t.uvst[0], t.uvst[1], t.uvst[2], t.uvst[3])
+		if uv, ok := uMap["palUV"]; ok {
+			r.SetUniformFvSub(uv, t.uvst[:])
 		}
 	case "tex1":
-		if loc, ok := uMap["tex1UV"]; ok {
-			r.SetUniformFSub(loc, t.uvst[0], t.uvst[1], t.uvst[2], t.uvst[3])
+		if uv, ok := uMap["tex1UV"]; ok {
+			r.SetUniformFvSub(uv, t.uvst[:])
 		}
 	case "tex2":
-		if loc, ok := uMap["tex2UV"]; ok {
-			r.SetUniformFSub(loc, t.uvst[0], t.uvst[1], t.uvst[2], t.uvst[3])
+		if uv, ok := uMap["tex2UV"]; ok {
+			r.SetUniformFvSub(uv, t.uvst[:])
 		}
 	}
 
@@ -1590,7 +1544,7 @@ func (r *Renderer_WebGL2) SetTextureSub(uMap map[string]int32, tMap map[string]i
 			// If we find the texture already bound, that's a hit
 			if r.texCacheHandles[i] == t.handle {
 				r.texCacheLastUsed[i] = r.texCacheTimer
-				r.SetUniformISub(loc, int32(i))
+				r.SetUniformISub(u, int32(i))
 				return
 			}
 
@@ -1610,7 +1564,7 @@ func (r *Renderer_WebGL2) SetTextureSub(uMap map[string]int32, tMap map[string]i
 		r.texCacheLastUsed[oldestUnit] = r.texCacheTimer
 
 		// Update uniform
-		r.SetUniformISub(loc, oldestUnit)
+		r.SetUniformISub(u, oldestUnit)
 		return
 	}
 
@@ -1618,7 +1572,7 @@ func (r *Renderer_WebGL2) SetTextureSub(uMap map[string]int32, tMap map[string]i
 	fixedUnit := uint32(tMap[name])
 	glActiveTexture(gl_TEXTURE0 + fixedUnit)
 	glBindTexture(gl_TEXTURE_2D, t.handle)
-	r.SetUniformISub(loc, int32(fixedUnit))
+	r.SetUniformISub(u, int32(fixedUnit))
 }
 
 func (r *Renderer_WebGL2) SetTexture(name string, tex Texture) {
@@ -1630,10 +1584,12 @@ func (r *Renderer_WebGL2) SetModelTexture(name string, tex Texture) {
 }
 
 func (r *Renderer_WebGL2) SetQuadVertices(v *[16]float32) {
-	if loc, ok := r.currentProgram.uniforms["quad"]; ok && loc >= 0 {
-		glUniform4fv(loc, v[:])
+	if u, ok := r.currentProgram.uniforms["quad"]; ok && u.loc >= 0 {
+		glUniform4fv(u.loc, v[:])
 	}
-	r.SetUniformI("useQuad", 1)
+	if u, ok := r.currentProgram.uniforms["useQuad"]; ok {
+		r.SetUniformISub(u, 1)
+	}
 }
 
 func (r *Renderer_WebGL2) RenderQuadBatch(vertexCount int32) {
@@ -1642,8 +1598,8 @@ func (r *Renderer_WebGL2) RenderQuadBatch(vertexCount int32) {
 
 func (r *Renderer_WebGL2) SetVertexData(values ...float32) {
 	if r.currentProgram != nil {
-		if loc, ok := r.currentProgram.uniforms["useQuad"]; ok {
-			r.SetUniformISub(loc, 0)
+		if u, ok := r.currentProgram.uniforms["useQuad"]; ok {
+			r.SetUniformISub(u, 0)
 		}
 	}
 	glBindBuffer(gl_ARRAY_BUFFER, r.vertexBuffer)
@@ -1703,7 +1659,7 @@ func (r *Renderer_WebGL2) RenderCubeMap(envTex Texture, cubeTex Texture) {
 	glBindFramebuffer(gl_FRAMEBUFFER, r.fbo_env)
 	glViewport(0, 0, textureSize, textureSize)
 
-	loc, unit := r.panoramaToCubeMapShader.uniforms["panorama"], r.panoramaToCubeMapShader.textures["panorama"]
+	loc, unit := r.panoramaToCubeMapShader.uniforms["panorama"].loc, r.panoramaToCubeMapShader.textures["panorama"]
 	glActiveTexture(uint32(gl_TEXTURE0 + unit))
 	glBindTexture(gl_TEXTURE_2D, envTexture.handle)
 	glUniform1i(loc, int32(unit))
@@ -1712,7 +1668,7 @@ func (r *Renderer_WebGL2) RenderCubeMap(envTex Texture, cubeTex Texture) {
 		glFramebufferTexture2D(gl_FRAMEBUFFER, gl_COLOR_ATTACHMENT0, uint32(gl_TEXTURE_CUBE_MAP_POSITIVE_X+i), cubeTexture.handle, 0)
 
 		glClear(gl_COLOR_BUFFER_BIT)
-		glUniform1i(r.panoramaToCubeMapShader.uniforms["currentFace"], int32(i))
+		glUniform1i(r.panoramaToCubeMapShader.uniforms["currentFace"].loc, int32(i))
 
 		glDrawArrays(gl_TRIANGLE_STRIP, 0, 4)
 	}
@@ -1745,19 +1701,19 @@ func (r *Renderer_WebGL2) RenderFilteredCubeMapPart(distribution int32, cubeTex,
 	glBindFramebuffer(gl_FRAMEBUFFER, r.fbo_env)
 	glViewport(0, 0, currentTextureSize, currentTextureSize)
 
-	loc, unit := r.cubemapFilteringShader.uniforms["cubeMap"], r.cubemapFilteringShader.textures["cubeMap"]
+	loc, unit := r.cubemapFilteringShader.uniforms["cubeMap"].loc, r.cubemapFilteringShader.textures["cubeMap"]
 	glActiveTexture(uint32(gl_TEXTURE0 + unit))
 	glBindTexture(gl_TEXTURE_CUBE_MAP, cubeTexture.handle)
 	glUniform1i(loc, int32(unit))
-	glUniform1i(r.cubemapFilteringShader.uniforms["sampleCount"], sampleCount)
-	glUniform1i(r.cubemapFilteringShader.uniforms["distribution"], distribution)
-	glUniform1i(r.cubemapFilteringShader.uniforms["width"], textureSize)
-	glUniform1f(r.cubemapFilteringShader.uniforms["roughness"], roughness)
-	glUniform1f(r.cubemapFilteringShader.uniforms["intensityScale"], 1)
-	glUniform1i(r.cubemapFilteringShader.uniforms["isLUT"], 0)
+	glUniform1i(r.cubemapFilteringShader.uniforms["sampleCount"].loc, sampleCount)
+	glUniform1i(r.cubemapFilteringShader.uniforms["distribution"].loc, distribution)
+	glUniform1i(r.cubemapFilteringShader.uniforms["width"].loc, textureSize)
+	glUniform1f(r.cubemapFilteringShader.uniforms["roughness"].loc, roughness)
+	glUniform1f(r.cubemapFilteringShader.uniforms["intensityScale"].loc, 1)
+	glUniform1i(r.cubemapFilteringShader.uniforms["isLUT"].loc, 0)
 
 	glFramebufferTexture2D(gl_FRAMEBUFFER, gl_COLOR_ATTACHMENT0, gl_TEXTURE_CUBE_MAP_POSITIVE_X+uint32(face), filteredTexture.handle, mipmapLevel)
-	glUniform1i(r.cubemapFilteringShader.uniforms["currentFace"], face)
+	glUniform1i(r.cubemapFilteringShader.uniforms["currentFace"].loc, face)
 	r.drawEnvRows(currentTextureSize, y, rows)
 
 	glBindVertexArray(0)
@@ -1783,17 +1739,17 @@ func (r *Renderer_WebGL2) RenderLUTPart(distribution int32, cubeTex, lutTex Text
 	glBindFramebuffer(gl_FRAMEBUFFER, r.fbo_env)
 	glViewport(0, 0, textureSize, textureSize)
 
-	loc, unit := r.cubemapFilteringShader.uniforms["cubeMap"], r.cubemapFilteringShader.textures["cubeMap"]
+	loc, unit := r.cubemapFilteringShader.uniforms["cubeMap"].loc, r.cubemapFilteringShader.textures["cubeMap"]
 	glActiveTexture(uint32(gl_TEXTURE0 + unit))
 	glBindTexture(gl_TEXTURE_CUBE_MAP, cubeTexture.handle)
 	glUniform1i(loc, int32(unit))
-	glUniform1i(r.cubemapFilteringShader.uniforms["sampleCount"], sampleCount)
-	glUniform1i(r.cubemapFilteringShader.uniforms["distribution"], distribution)
-	glUniform1i(r.cubemapFilteringShader.uniforms["width"], textureSize)
-	glUniform1f(r.cubemapFilteringShader.uniforms["roughness"], 0)
-	glUniform1f(r.cubemapFilteringShader.uniforms["intensityScale"], 1)
-	glUniform1i(r.cubemapFilteringShader.uniforms["currentFace"], 0)
-	glUniform1i(r.cubemapFilteringShader.uniforms["isLUT"], 1)
+	glUniform1i(r.cubemapFilteringShader.uniforms["sampleCount"].loc, sampleCount)
+	glUniform1i(r.cubemapFilteringShader.uniforms["distribution"].loc, distribution)
+	glUniform1i(r.cubemapFilteringShader.uniforms["width"].loc, textureSize)
+	glUniform1f(r.cubemapFilteringShader.uniforms["roughness"].loc, 0)
+	glUniform1f(r.cubemapFilteringShader.uniforms["intensityScale"].loc, 1)
+	glUniform1i(r.cubemapFilteringShader.uniforms["currentFace"].loc, 0)
+	glUniform1i(r.cubemapFilteringShader.uniforms["isLUT"].loc, 1)
 
 	if y == 0 {
 		glBindTexture(gl_TEXTURE_2D, lutTexture.handle)
@@ -1874,8 +1830,8 @@ func (r *Renderer_WebGL2) LoadCustomSpriteShader(shaderName string, shaderData [
 func (r *Renderer_WebGL2) UnloadCustomSpriteShader(shaderName string) {
 	if id, exists := r.customShaderMap[shaderName]; exists {
 		if shader, hasProg := r.customShaders[id]; hasProg {
-			for _, loc := range shader.uniforms {
-				delete(glLocs, loc)
+			for _, u := range shader.uniforms {
+				delete(glLocs, u.loc)
 			}
 			glDeleteProgram(shader.program)
 			delete(r.customShaders, id)
@@ -1908,8 +1864,8 @@ func (r *Renderer_WebGL2) SetCustomUniforms(params [16]float32) {
 	if r.currentProgram == nil {
 		return
 	}
-	if loc, ok := r.currentProgram.uniforms["param"]; ok && loc >= 0 {
-		glUniform1fv(loc, params[:])
+	if u, ok := r.currentProgram.uniforms["param"]; ok && u.loc >= 0 {
+		glUniform1fv(u.loc, params[:])
 	}
 }
 
