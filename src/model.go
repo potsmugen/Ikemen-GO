@@ -2399,7 +2399,6 @@ func drawNodeShadow(mdl *Model, scene *Scene, n *Node, camOffset [3]float32, dra
 		}
 		gfx.SetShadowMapUniformMatrix3("texTransform", mat.textureTransform[:])
 		for _, i := range visibleLights {
-			gfx.SetShadowMapUniformI("layerOffset", i*6)
 			gfx.SetShadowMapUniformI("lightIndex", i+lightIndex)
 			gfx.RenderShadowMapElements(mode, int(p.numIndices), int(p.elementBufferOffset))
 		}
