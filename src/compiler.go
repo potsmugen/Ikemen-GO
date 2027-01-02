@@ -2696,7 +2696,6 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 		}
 		c.token = c.tokenizer(in)
 
-		opct := OC_ex2_
 		vname := c.token
 
 		switch vname {
@@ -2705,11 +2704,11 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 
 			switch c.token {
 			case "x":
-				opc = OC_ex2_explodvar_accel_x
+				opc = OC_explodvar_accel_x
 			case "y":
-				opc = OC_ex2_explodvar_accel_y
+				opc = OC_explodvar_accel_y
 			case "z":
-				opc = OC_ex2_explodvar_accel_z
+				opc = OC_explodvar_accel_z
 			default:
 				return bvNone(), Error(fmt.Sprintf("Invalid ExplodVar accel argument: %s", c.token))
 			}
@@ -2718,70 +2717,69 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 
 			switch c.token {
 			case "x":
-				opc = OC_ex2_explodvar_angle_x
+				opc = OC_explodvar_angle_x
 			case "y":
-				opc = OC_ex2_explodvar_angle_y
+				opc = OC_explodvar_angle_y
 			case ")":
-				opc = OC_ex2_explodvar_angle
+				opc = OC_explodvar_angle
 			default:
 				return bvNone(), Error(fmt.Sprintf("Invalid ExplodVar angle argument: %s", c.token))
 			}
 		case "anim":
-			opc = OC_ex2_explodvar_anim
+			opc = OC_explodvar_anim
 		case "animelem":
-			opc = OC_ex2_explodvar_animelem
+			opc = OC_explodvar_animelem
 		case "animelemtime":
-			opc = OC_ex2_explodvar_animelemtime
+			opc = OC_explodvar_animelemtime
 		case "animloopcount":
-			opc = OC_ex2_explodvar_animloopcount
+			opc = OC_explodvar_animloopcount
 		case "animplayerno":
-			opc = OC_ex2_explodvar_animplayerno
+			opc = OC_explodvar_animplayerno
 		case "animprefix":
-			opc = OC_ex2_explodvar_animprefix
+			opc = OC_explodvar_animprefix
 		case "animtime":
-			opc = OC_ex2_explodvar_animtime
+			opc = OC_explodvar_animtime
 		case "spriteplayerno":
-			opc = OC_ex2_explodvar_spriteplayerno
+			opc = OC_explodvar_spriteplayerno
 		case "bindid":
-			opc = OC_ex2_explodvar_bindid
+			opc = OC_explodvar_bindid
 		case "bindtime":
-			opc = OC_ex2_explodvar_bindtime
+			opc = OC_explodvar_bindtime
 		case "drawpal.group":
-			opc = OC_ex2_explodvar_drawpal_group
+			opc = OC_explodvar_drawpal_group
 		case "drawpal.index":
-			opc = OC_ex2_explodvar_drawpal_index
+			opc = OC_explodvar_drawpal_index
 		case "facing":
-			opc = OC_ex2_explodvar_facing
+			opc = OC_explodvar_facing
 		case "friction":
 			c.token = c.tokenizer(in)
 
 			switch c.token {
 			case "x":
-				opc = OC_ex2_explodvar_friction_x
+				opc = OC_explodvar_friction_x
 			case "y":
-				opc = OC_ex2_explodvar_friction_y
+				opc = OC_explodvar_friction_y
 			case "z":
-				opc = OC_ex2_explodvar_friction_z
+				opc = OC_explodvar_friction_z
 			default:
 				return bvNone(), Error(fmt.Sprintf("Invalid ExplodVar friction argument: %s", c.token))
 			}
 		case "id":
-			opc = OC_ex2_explodvar_id
+			opc = OC_explodvar_id
 		case "ignorehitpause":
-			opc = OC_ex2_explodvar_ignorehitpause
+			opc = OC_explodvar_ignorehitpause
 		case "layerno":
-			opc = OC_ex2_explodvar_layerno
+			opc = OC_explodvar_layerno
 		case "pausemovetime":
-			opc = OC_ex2_explodvar_pausemovetime
+			opc = OC_explodvar_pausemovetime
 		case "pivot":
-			opct = OC_ex3_
 			c.token = c.tokenizer(in)
 
 			switch c.token {
 			case "x":
-				opc = OC_ex3_explodvar_pivot_x
+				opc = OC_explodvar_pivot_x
 			case "y":
-				opc = OC_ex3_explodvar_pivot_y
+				opc = OC_explodvar_pivot_y
 			default:
 				return bvNone(), Error(fmt.Sprintf("Invalid ExplodVar pivot argument: %s", c.token))
 			}
@@ -2790,53 +2788,52 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 
 			switch c.token {
 			case "x":
-				opc = OC_ex2_explodvar_pos_x
+				opc = OC_explodvar_pos_x
 			case "y":
-				opc = OC_ex2_explodvar_pos_y
+				opc = OC_explodvar_pos_y
 			case "z":
-				opc = OC_ex2_explodvar_pos_z
+				opc = OC_explodvar_pos_z
 			default:
 				return bvNone(), Error(fmt.Sprintf("Invalid ExplodVar pos argument: %s", c.token))
 			}
 		case "removetime":
-			opc = OC_ex2_explodvar_removetime
+			opc = OC_explodvar_removetime
 		case "scale":
 			c.token = c.tokenizer(in)
 
 			switch c.token {
 			case "x":
-				opc = OC_ex2_explodvar_scale_x
+				opc = OC_explodvar_scale_x
 			case "y":
-				opc = OC_ex2_explodvar_scale_y
+				opc = OC_explodvar_scale_y
 			default:
 				return bvNone(), Error(fmt.Sprintf("Invalid ExplodVar scale argument: %s", c.token))
 			}
 		case "sprpriority":
-			opc = OC_ex2_explodvar_sprpriority
+			opc = OC_explodvar_sprpriority
 		case "time":
-			opc = OC_ex2_explodvar_time
+			opc = OC_explodvar_time
 		case "vel":
 			c.token = c.tokenizer(in)
 
 			switch c.token {
 			case "x":
-				opc = OC_ex2_explodvar_vel_x
+				opc = OC_explodvar_vel_x
 			case "y":
-				opc = OC_ex2_explodvar_vel_y
+				opc = OC_explodvar_vel_y
 			case "z":
-				opc = OC_ex2_explodvar_vel_z
+				opc = OC_explodvar_vel_z
 			default:
 				return bvNone(), Error(fmt.Sprintf("Invalid ExplodVar vel argument: %s", c.token))
 			}
 		case "xshear":
-			opc = OC_ex2_explodvar_xshear
+			opc = OC_explodvar_xshear
 		case "shader":
-			opc = OC_ex2_explodvar_shader
+			opc = OC_explodvar_shader
 		default:
 			return bvNone(), Error(fmt.Sprintf("Invalid ExplodVar angle argument: %s", vname))
 		}
-		// Angle without an axis has already read the parenthesis
-		if c.token != ")" {
+		if opc != OC_explodvar_angle {
 			c.token = c.tokenizer(in)
 
 			if err := c.checkClosingParenthesis(); err != nil {
@@ -2854,7 +2851,7 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 		// Just in case anybody else bangs their head against a wall with redirects:
 		// it is imperative that the be1.append(opcodetype, opcode) comes after the
 		// rd out.appendI32Op(OC_run_caller, int32(len(be1)))
-		be1.append(opct, opc)
+		be1.append(OC_explodvar_, opc)
 		out.append(be1...)
 	case "facing":
 		out.append(OC_facing)
@@ -3708,7 +3705,6 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 		}
 		c.token = c.tokenizer(in)
 
-		opct := OC_ex2_
 		vname := c.token
 		isFlag := false
 
@@ -3718,11 +3714,11 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 
 			switch c.token {
 			case "x":
-				opc = OC_ex2_projvar_accel_x
+				opc = OC_projvar_accel_x
 			case "y":
-				opc = OC_ex2_projvar_accel_y
+				opc = OC_projvar_accel_y
 			case "z":
-				opc = OC_ex2_projvar_accel_z
+				opc = OC_projvar_accel_z
 			default:
 				return bvNone(), Error(fmt.Sprintf("Invalid ProjVar accel argument: %s", c.token))
 			}
@@ -3731,50 +3727,49 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 
 			switch c.token {
 			case "x":
-				opc = OC_ex2_projvar_angle_x
+				opc = OC_projvar_angle_x
 			case "y":
-				opc = OC_ex2_projvar_angle_y
+				opc = OC_projvar_angle_y
 			case ")":
-				opc = OC_ex2_projvar_angle
+				opc = OC_projvar_angle
 			default:
 				return bvNone(), Error(fmt.Sprintf("Invalid ProjVar angle argument: %s", c.token))
 			}
 		case "anim":
-			opc = OC_ex2_projvar_anim
+			opc = OC_projvar_anim
 		case "animelem":
-			opc = OC_ex2_projvar_animelem
+			opc = OC_projvar_animelem
 		case "animprefix":
-			opc = OC_ex2_projvar_animprefix
+			opc = OC_projvar_animprefix
 		case "attr":
-			opc = OC_ex2_projvar_attr
+			opc = OC_projvar_attr
 			isFlag = true
 		case "drawpal.group":
-			opc = OC_ex2_projvar_drawpal_group
+			opc = OC_projvar_drawpal_group
 		case "drawpal.index":
-			opc = OC_ex2_projvar_drawpal_index
+			opc = OC_projvar_drawpal_index
 		case "facing":
-			opc = OC_ex2_projvar_facing
+			opc = OC_projvar_facing
 		case "guardflag":
-			opc = OC_ex2_projvar_guardflag
+			opc = OC_projvar_guardflag
 			isFlag = true
 		case "highbound":
-			opc = OC_ex2_projvar_highbound
+			opc = OC_projvar_highbound
 		case "hitflag":
-			opc = OC_ex2_projvar_hitflag
+			opc = OC_projvar_hitflag
 			isFlag = true
 		case "lowbound":
-			opc = OC_ex2_projvar_lowbound
+			opc = OC_projvar_lowbound
 		case "pausemovetime":
-			opc = OC_ex2_projvar_pausemovetime
+			opc = OC_projvar_pausemovetime
 		case "pivot":
-			opct = OC_ex3_
 			c.token = c.tokenizer(in)
 
 			switch c.token {
 			case "x":
-				opc = OC_ex3_projvar_pivot_x
+				opc = OC_projvar_pivot_x
 			case "y":
-				opc = OC_ex3_projvar_pivot_y
+				opc = OC_projvar_pivot_y
 			default:
 				return bvNone(), Error(fmt.Sprintf("Invalid ProjVar pivot argument: %s", c.token))
 			}
@@ -3783,52 +3778,52 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 
 			switch c.token {
 			case "x":
-				opc = OC_ex2_projvar_pos_x
+				opc = OC_projvar_pos_x
 			case "y":
-				opc = OC_ex2_projvar_pos_y
+				opc = OC_projvar_pos_y
 			case "z":
-				opc = OC_ex2_projvar_pos_z
+				opc = OC_projvar_pos_z
 			default:
 				return bvNone(), Error(fmt.Sprintf("Invalid ProjVar pos argument: %s", c.token))
 			}
 		case "projcancelanim":
-			opc = OC_ex2_projvar_projcancelanim
+			opc = OC_projvar_projcancelanim
 		case "projedgebound":
-			opc = OC_ex2_projvar_projedgebound
+			opc = OC_projvar_projedgebound
 		case "projhitanim":
-			opc = OC_ex2_projvar_projhitanim
+			opc = OC_projvar_projhitanim
 		case "projhits":
-			opc = OC_ex2_projvar_projhits
+			opc = OC_projvar_projhits
 		case "projhitsmax":
-			opc = OC_ex2_projvar_projhitsmax
+			opc = OC_projvar_projhitsmax
 		case "projid":
-			opc = OC_ex2_projvar_projid
+			opc = OC_projvar_projid
 		case "projlayerno":
-			opc = OC_ex2_projvar_projlayerno
+			opc = OC_projvar_projlayerno
 		case "projmisstime":
-			opc = OC_ex2_projvar_projmisstime
+			opc = OC_projvar_projmisstime
 		case "projpriority":
-			opc = OC_ex2_projvar_projpriority
+			opc = OC_projvar_projpriority
 		case "projremanim":
-			opc = OC_ex2_projvar_projremanim
+			opc = OC_projvar_projremanim
 		case "projremove":
-			opc = OC_ex2_projvar_projremove
+			opc = OC_projvar_projremove
 		case "projremovetime":
-			opc = OC_ex2_projvar_projremovetime
+			opc = OC_projvar_projremovetime
 		case "projsprpriority":
-			opc = OC_ex2_projvar_projsprpriority
+			opc = OC_projvar_projsprpriority
 		case "projstagebound":
-			opc = OC_ex2_projvar_projstagebound
+			opc = OC_projvar_projstagebound
 		case "remvelocity":
 			c.token = c.tokenizer(in)
 
 			switch c.token {
 			case "x":
-				opc = OC_ex2_projvar_remvelocity_x
+				opc = OC_projvar_remvelocity_x
 			case "y":
-				opc = OC_ex2_projvar_remvelocity_y
+				opc = OC_projvar_remvelocity_y
 			case "z":
-				opc = OC_ex2_projvar_remvelocity_z
+				opc = OC_projvar_remvelocity_z
 			default:
 				return bvNone(), Error(fmt.Sprintf("Invalid ProjVar remvelocity argument: %s", c.token))
 			}
@@ -3837,9 +3832,9 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 
 			switch c.token {
 			case "x":
-				opc = OC_ex2_projvar_scale_x
+				opc = OC_projvar_scale_x
 			case "y":
-				opc = OC_ex2_projvar_scale_y
+				opc = OC_projvar_scale_y
 			default:
 				return bvNone(), Error(fmt.Sprintf("Invalid ProjVar scale argument: %s", c.token))
 			}
@@ -3848,30 +3843,30 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 
 			switch c.token {
 			case "r":
-				opc = OC_ex2_projvar_shadow_r
+				opc = OC_projvar_shadow_r
 			case "g":
-				opc = OC_ex2_projvar_shadow_g
+				opc = OC_projvar_shadow_g
 			case "b":
-				opc = OC_ex2_projvar_shadow_b
+				opc = OC_projvar_shadow_b
 			default:
 				return bvNone(), Error(fmt.Sprintf("Invalid ProjVar shadow argument: %s", c.token))
 			}
 		case "supermovetime":
-			opc = OC_ex2_projvar_supermovetime
+			opc = OC_projvar_supermovetime
 		case "teamside":
-			opc = OC_ex2_projvar_teamside
+			opc = OC_projvar_teamside
 		case "time":
-			opc = OC_ex2_projvar_time
+			opc = OC_projvar_time
 		case "vel":
 			c.token = c.tokenizer(in)
 
 			switch c.token {
 			case "x":
-				opc = OC_ex2_projvar_vel_x
+				opc = OC_projvar_vel_x
 			case "y":
-				opc = OC_ex2_projvar_vel_y
+				opc = OC_projvar_vel_y
 			case "z":
-				opc = OC_ex2_projvar_vel_z
+				opc = OC_projvar_vel_z
 			default:
 				return bvNone(), Error(fmt.Sprintf("Invalid ProjVar vel argument: %s", c.token))
 			}
@@ -3880,23 +3875,22 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 
 			switch c.token {
 			case "x":
-				opc = OC_ex2_projvar_velmul_x
+				opc = OC_projvar_velmul_x
 			case "y":
-				opc = OC_ex2_projvar_velmul_y
+				opc = OC_projvar_velmul_y
 			case "z":
-				opc = OC_ex2_projvar_velmul_z
+				opc = OC_projvar_velmul_z
 			default:
 				return bvNone(), Error(fmt.Sprintf("Invalid ProjVar velmul argument: %s", c.token))
 			}
 		case "xshear":
-			opc = OC_ex2_projvar_xshear
+			opc = OC_projvar_xshear
 		case "shader":
-			opc = OC_ex2_projvar_projshader
+			opc = OC_projvar_projshader
 		default:
 			return bvNone(), Error(fmt.Sprintf("Invalid ProjVar argument: %s", vname))
 		}
-		// Angle without an axis has already read the parenthesis
-		if c.token != ")" {
+		if opc != OC_projvar_angle {
 			c.token = c.tokenizer(in)
 
 			if err := c.checkClosingParenthesis(); err != nil {
@@ -3912,7 +3906,7 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 				var stringExp BytecodeExp
 				var not bool
 				var err error
-				if opc == OC_ex2_projvar_attr {
+				if opc == OC_projvar_attr {
 					value, stringExp, not, err = parseAttrComparison(true, false)
 				} else {
 					value, stringExp, not, err = parseHitFlagComparison()
@@ -3948,7 +3942,7 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 		// Just in case anybody else bangs their head against a wall with redirects:
 		// it is imperative that the be1.append(opcodetype, opcode) comes after the
 		// rd out.appendI32Op(OC_run_caller, int32(len(be1)))
-		be1.append(opct, opc)
+		be1.append(OC_projvar_, opc)
 		out.append(be1...)
 		if negate {
 			out.append(OC_blnot)

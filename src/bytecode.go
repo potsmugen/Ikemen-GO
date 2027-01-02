@@ -445,6 +445,8 @@ const (
 	OC_ex_
 	OC_ex2_
 	OC_ex3_
+	OC_explodvar_
+	OC_projvar_
 )
 const (
 	OC_const_data_life OpCode = iota
@@ -1056,99 +1058,6 @@ const (
 	OC_ex2_debugmode_wireframedisplay
 	OC_ex2_drawpal_group
 	OC_ex2_drawpal_index
-	OC_ex2_explodvar_accel_x
-	OC_ex2_explodvar_accel_y
-	OC_ex2_explodvar_accel_z
-	OC_ex2_explodvar_angle
-	OC_ex2_explodvar_angle_x
-	OC_ex2_explodvar_angle_y
-	OC_ex2_explodvar_anim
-	OC_ex2_explodvar_animelem
-	OC_ex2_explodvar_animelemtime
-	OC_ex2_explodvar_animloopcount
-	OC_ex2_explodvar_animplayerno
-	OC_ex2_explodvar_animprefix
-	OC_ex2_explodvar_animtime
-	OC_ex2_explodvar_spriteplayerno
-	OC_ex2_explodvar_bindid
-	OC_ex2_explodvar_bindtime
-	OC_ex2_explodvar_drawpal_group
-	OC_ex2_explodvar_drawpal_index
-	OC_ex2_explodvar_facing
-	OC_ex2_explodvar_friction_x
-	OC_ex2_explodvar_friction_y
-	OC_ex2_explodvar_friction_z
-	OC_ex2_explodvar_id
-	OC_ex2_explodvar_ignorehitpause
-	OC_ex2_explodvar_layerno
-	OC_ex2_explodvar_pausemovetime
-	OC_ex2_explodvar_pos_x
-	OC_ex2_explodvar_pos_y
-	OC_ex2_explodvar_pos_z
-	OC_ex2_explodvar_removetime
-	OC_ex2_explodvar_scale_x
-	OC_ex2_explodvar_scale_y
-	OC_ex2_explodvar_sprpriority
-	OC_ex2_explodvar_time
-	OC_ex2_explodvar_vel_x
-	OC_ex2_explodvar_vel_y
-	OC_ex2_explodvar_vel_z
-	OC_ex2_explodvar_xshear
-	OC_ex2_explodvar_shader
-	OC_ex2_projvar_accel_x
-	OC_ex2_projvar_accel_y
-	OC_ex2_projvar_accel_z
-	OC_ex2_projvar_angle
-	OC_ex2_projvar_angle_x
-	OC_ex2_projvar_angle_y
-	OC_ex2_projvar_anim
-	OC_ex2_projvar_animelem
-	OC_ex2_projvar_animprefix
-	OC_ex2_projvar_attr
-	OC_ex2_projvar_drawpal_group
-	OC_ex2_projvar_drawpal_index
-	OC_ex2_projvar_facing
-	OC_ex2_projvar_guardflag
-	OC_ex2_projvar_highbound
-	OC_ex2_projvar_hitflag
-	OC_ex2_projvar_lowbound
-	OC_ex2_projvar_pausemovetime
-	OC_ex2_projvar_pos_x
-	OC_ex2_projvar_pos_y
-	OC_ex2_projvar_pos_z
-	OC_ex2_projvar_projcancelanim
-	OC_ex2_projvar_projedgebound
-	OC_ex2_projvar_projhitanim
-	OC_ex2_projvar_projhits
-	OC_ex2_projvar_projhitsmax
-	OC_ex2_projvar_projid
-	OC_ex2_projvar_projlayerno
-	OC_ex2_projvar_projmisstime
-	OC_ex2_projvar_projpriority
-	OC_ex2_projvar_projremanim
-	OC_ex2_projvar_projremove
-	OC_ex2_projvar_projremovetime
-	OC_ex2_projvar_projsprpriority
-	OC_ex2_projvar_projstagebound
-	OC_ex2_projvar_remvelocity_x
-	OC_ex2_projvar_remvelocity_y
-	OC_ex2_projvar_remvelocity_z
-	OC_ex2_projvar_scale_x
-	OC_ex2_projvar_scale_y
-	OC_ex2_projvar_shadow_b
-	OC_ex2_projvar_shadow_g
-	OC_ex2_projvar_shadow_r
-	OC_ex2_projvar_supermovetime
-	OC_ex2_projvar_teamside
-	OC_ex2_projvar_time
-	OC_ex2_projvar_vel_x
-	OC_ex2_projvar_vel_y
-	OC_ex2_projvar_vel_z
-	OC_ex2_projvar_velmul_x
-	OC_ex2_projvar_velmul_y
-	OC_ex2_projvar_velmul_z
-	OC_ex2_projvar_xshear
-	OC_ex2_projvar_projshader
 	OC_ex2_hitbyattr
 	OC_ex2_soundvar_group
 	OC_ex2_soundvar_number
@@ -1310,10 +1219,107 @@ const (
 	OC_ex3_dialoguevar_playerid
 	OC_ex3_dialoguevar_side
 	OC_ex3_dialoguevar_skipped
-	OC_ex3_explodvar_pivot_x
-	OC_ex3_explodvar_pivot_y
-	OC_ex3_projvar_pivot_x
-	OC_ex3_projvar_pivot_y
+)
+const (
+	OC_explodvar_accel_x OpCode = iota
+	OC_explodvar_accel_y
+	OC_explodvar_accel_z
+	OC_explodvar_angle
+	OC_explodvar_angle_x
+	OC_explodvar_angle_y
+	OC_explodvar_anim
+	OC_explodvar_animelem
+	OC_explodvar_animelemtime
+	OC_explodvar_animloopcount
+	OC_explodvar_animplayerno
+	OC_explodvar_animprefix
+	OC_explodvar_animtime
+	OC_explodvar_spriteplayerno
+	OC_explodvar_bindid
+	OC_explodvar_bindtime
+	OC_explodvar_drawpal_group
+	OC_explodvar_drawpal_index
+	OC_explodvar_facing
+	OC_explodvar_friction_x
+	OC_explodvar_friction_y
+	OC_explodvar_friction_z
+	OC_explodvar_id
+	OC_explodvar_ignorehitpause
+	OC_explodvar_layerno
+	OC_explodvar_pausemovetime
+	OC_explodvar_pivot_x
+	OC_explodvar_pivot_y
+	OC_explodvar_pos_x
+	OC_explodvar_pos_y
+	OC_explodvar_pos_z
+	OC_explodvar_removetime
+	OC_explodvar_scale_x
+	OC_explodvar_scale_y
+	OC_explodvar_sprpriority
+	OC_explodvar_time
+	OC_explodvar_vel_x
+	OC_explodvar_vel_y
+	OC_explodvar_vel_z
+	OC_explodvar_xshear
+	OC_explodvar_shader
+)
+const (
+	OC_projvar_accel_x OpCode = iota
+	OC_projvar_accel_y
+	OC_projvar_accel_z
+	OC_projvar_angle
+	OC_projvar_angle_x
+	OC_projvar_angle_y
+	OC_projvar_anim
+	OC_projvar_animelem
+	OC_projvar_animprefix
+	OC_projvar_attr
+	OC_projvar_drawpal_group
+	OC_projvar_drawpal_index
+	OC_projvar_facing
+	OC_projvar_guardflag
+	OC_projvar_highbound
+	OC_projvar_hitflag
+	OC_projvar_lowbound
+	OC_projvar_pausemovetime
+	OC_projvar_pivot_x
+	OC_projvar_pivot_y
+	OC_projvar_pos_x
+	OC_projvar_pos_y
+	OC_projvar_pos_z
+	OC_projvar_projcancelanim
+	OC_projvar_projedgebound
+	OC_projvar_projhitanim
+	OC_projvar_projhits
+	OC_projvar_projhitsmax
+	OC_projvar_projid
+	OC_projvar_projlayerno
+	OC_projvar_projmisstime
+	OC_projvar_projpriority
+	OC_projvar_projremanim
+	OC_projvar_projremove
+	OC_projvar_projremovetime
+	OC_projvar_projsprpriority
+	OC_projvar_projstagebound
+	OC_projvar_remvelocity_x
+	OC_projvar_remvelocity_y
+	OC_projvar_remvelocity_z
+	OC_projvar_scale_x
+	OC_projvar_scale_y
+	OC_projvar_shadow_b
+	OC_projvar_shadow_g
+	OC_projvar_shadow_r
+	OC_projvar_supermovetime
+	OC_projvar_teamside
+	OC_projvar_time
+	OC_projvar_vel_x
+	OC_projvar_vel_y
+	OC_projvar_vel_z
+	OC_projvar_velmul_x
+	OC_projvar_velmul_y
+	OC_projvar_velmul_z
+	OC_projvar_xshear
+	OC_projvar_projshader
 )
 
 // The first static entries are the compiler's and last while the char is loaded
@@ -2973,6 +2979,10 @@ func (be BytecodeExp) run(c *Char) BytecodeValue {
 			be.run_ex2(c, &i, oc)
 		case OC_ex3_:
 			be.run_ex3(c, &i, oc)
+		case OC_explodvar_:
+			be.run_explodvar(c, &i, oc)
+		case OC_projvar_:
+			be.run_projvar(c, &i, oc)
 		case OC_var:
 			*sys.bcStack.Top() = c.varGet(sys.bcStack.Top().ToI())
 		case OC_sysvar:
@@ -4530,298 +4540,6 @@ func (be BytecodeExp) run_ex2(c *Char, i *int, oc *Char) {
 		sys.bcStack.PushI(c.drawPal()[0])
 	case OC_ex2_drawpal_index:
 		sys.bcStack.PushI(c.drawPal()[1])
-	// ExplodVar
-	case OC_ex2_explodvar_accel_x, OC_ex2_explodvar_accel_y, OC_ex2_explodvar_accel_z,
-		OC_ex2_explodvar_anim, OC_ex2_explodvar_animelem,
-		OC_ex2_explodvar_animelemtime, OC_ex2_explodvar_animloopcount,
-		OC_ex2_explodvar_animplayerno, OC_ex2_explodvar_animprefix, OC_ex2_explodvar_animtime,
-		OC_ex2_explodvar_angle, OC_ex2_explodvar_angle_x, OC_ex2_explodvar_angle_y,
-		OC_ex2_explodvar_bindid, OC_ex2_explodvar_bindtime,
-		OC_ex2_explodvar_drawpal_group, OC_ex2_explodvar_drawpal_index, OC_ex2_explodvar_facing,
-		OC_ex2_explodvar_friction_x, OC_ex2_explodvar_friction_y, OC_ex2_explodvar_friction_z,
-		OC_ex2_explodvar_id, OC_ex2_explodvar_ignorehitpause,
-		OC_ex2_explodvar_layerno, OC_ex2_explodvar_pausemovetime,
-		OC_ex2_explodvar_pos_x, OC_ex2_explodvar_pos_y, OC_ex2_explodvar_pos_z,
-		OC_ex2_explodvar_removetime,
-		OC_ex2_explodvar_scale_x, OC_ex2_explodvar_scale_y,
-		OC_ex2_explodvar_sprpriority, OC_ex2_explodvar_time,
-		OC_ex2_explodvar_vel_x, OC_ex2_explodvar_vel_y, OC_ex2_explodvar_vel_z,
-		OC_ex2_explodvar_xshear, OC_ex2_explodvar_shader:
-
-		// Common Inputs
-		idx := int(sys.bcStack.Pop().ToI())
-		id := sys.bcStack.Pop().ToI()
-
-		// Find explod
-		e := c.getSingleExplod(id, idx, true)
-
-		// Handle Output
-		if e != nil {
-			switch opc {
-			case OC_ex2_explodvar_accel_x:
-				sys.bcStack.PushF(e.accel[0] * c.localscl / oc.localscl)
-			case OC_ex2_explodvar_accel_y:
-				sys.bcStack.PushF(e.accel[1] * c.localscl / oc.localscl)
-			case OC_ex2_explodvar_accel_z:
-				sys.bcStack.PushF(e.accel[2] * c.localscl / oc.localscl)
-			case OC_ex2_explodvar_anim:
-				sys.bcStack.PushI(e.animNo)
-			case OC_ex2_explodvar_animelem:
-				sys.bcStack.PushI(e.anim.curelem + 1)
-			case OC_ex2_explodvar_animelemtime:
-				sys.bcStack.PushI(e.anim.curelemtime)
-			case OC_ex2_explodvar_animloopcount:
-				sys.bcStack.PushI(e.anim.loopcount)
-			case OC_ex2_explodvar_animplayerno:
-				sys.bcStack.PushI(int32(e.animPN) + 1)
-			case OC_ex2_explodvar_animprefix:
-				if e.anim_ffx == "" {
-					sys.bcStack.PushS("s")
-				} else {
-					sys.bcStack.PushS(e.anim_ffx)
-				}
-			case OC_ex2_explodvar_animtime:
-				sys.bcStack.PushI(e.anim.AnimTime())
-			case OC_ex2_explodvar_angle:
-				sys.bcStack.PushF(e.rot.angle + e.interpolate_rot[0].angle)
-			case OC_ex2_explodvar_angle_x:
-				sys.bcStack.PushF(e.rot.xangle + e.interpolate_rot[0].xangle)
-			case OC_ex2_explodvar_angle_y:
-				sys.bcStack.PushF(e.rot.yangle + e.interpolate_rot[0].yangle)
-			case OC_ex2_explodvar_bindid:
-				sys.bcStack.PushI(e.bindId)
-			case OC_ex2_explodvar_bindtime:
-				sys.bcStack.PushI(e.bindtime)
-			case OC_ex2_explodvar_drawpal_group:
-				sys.bcStack.PushI(c.explodDrawPal(e)[0])
-			case OC_ex2_explodvar_drawpal_index:
-				sys.bcStack.PushI(c.explodDrawPal(e)[1])
-			case OC_ex2_explodvar_facing:
-				sys.bcStack.PushI(int32(e.trueFacing()))
-			case OC_ex2_explodvar_friction_x:
-				sys.bcStack.PushF(e.friction[0])
-			case OC_ex2_explodvar_friction_y:
-				sys.bcStack.PushF(e.friction[1])
-			case OC_ex2_explodvar_friction_z:
-				sys.bcStack.PushF(e.friction[2])
-			case OC_ex2_explodvar_id:
-				sys.bcStack.PushI(e.id)
-			case OC_ex2_explodvar_ignorehitpause:
-				sys.bcStack.PushB(e.ignorehitpause)
-			case OC_ex2_explodvar_layerno:
-				sys.bcStack.PushI(e.layerno)
-			case OC_ex2_explodvar_pausemovetime:
-				sys.bcStack.PushI(e.pausemovetime)
-			case OC_ex2_explodvar_pos_x:
-				eposx := e.pos[0] + e.offset[0] + e.relativePos[0] + e.interpolate_pos[0]
-				camOff := sys.cam.Pos[0] / oc.localscl
-				sys.bcStack.PushF(eposx*c.localscl/oc.localscl - camOff)
-			case OC_ex2_explodvar_pos_y:
-				eposy := e.pos[1] + e.offset[1] + e.relativePos[1] + e.interpolate_pos[1]
-				sys.bcStack.PushF(eposy * c.localscl / oc.localscl)
-			case OC_ex2_explodvar_pos_z:
-				eposz := e.pos[2] + e.offset[2] + e.relativePos[2] + e.interpolate_pos[2]
-				sys.bcStack.PushF(eposz * c.localscl / oc.localscl)
-			case OC_ex2_explodvar_removetime:
-				sys.bcStack.PushI(e.removetime)
-			case OC_ex2_explodvar_scale_x:
-				sys.bcStack.PushF(e.scale[0] * e.interpolate_scale[0])
-			case OC_ex2_explodvar_scale_y:
-				sys.bcStack.PushF(e.scale[1] * e.interpolate_scale[1])
-			case OC_ex2_explodvar_sprpriority:
-				sys.bcStack.PushI(e.sprpriority)
-			case OC_ex2_explodvar_time:
-				sys.bcStack.PushI(e.time)
-			case OC_ex2_explodvar_vel_x:
-				sys.bcStack.PushF(e.velocity[0] * c.localscl / oc.localscl)
-			case OC_ex2_explodvar_vel_y:
-				sys.bcStack.PushF(e.velocity[1] * c.localscl / oc.localscl)
-			case OC_ex2_explodvar_vel_z:
-				sys.bcStack.PushF(e.velocity[2] * c.localscl / oc.localscl)
-			case OC_ex2_explodvar_xshear:
-				sys.bcStack.PushF(e.xshear)
-			case OC_ex2_explodvar_shader:
-				sys.bcStack.PushS(e.customShader.name)
-			}
-		} else {
-			sys.bcStack.Push(BytecodeUndefined())
-		}
-	// ProjVar
-	case OC_ex2_projvar_accel_x, OC_ex2_projvar_accel_y, OC_ex2_projvar_accel_z,
-		OC_ex2_projvar_angle, OC_ex2_projvar_angle_x, OC_ex2_projvar_angle_y,
-		OC_ex2_projvar_anim, OC_ex2_projvar_animelem, OC_ex2_projvar_animprefix,
-		OC_ex2_projvar_attr, OC_ex2_projvar_drawpal_group, OC_ex2_projvar_drawpal_index,
-		OC_ex2_projvar_facing, OC_ex2_projvar_guardflag, OC_ex2_projvar_highbound,
-		OC_ex2_projvar_hitflag, OC_ex2_projvar_lowbound, OC_ex2_projvar_pausemovetime,
-		OC_ex2_projvar_pos_x, OC_ex2_projvar_pos_y, OC_ex2_projvar_pos_z,
-		OC_ex2_projvar_projcancelanim, OC_ex2_projvar_projedgebound, OC_ex2_projvar_projhitanim,
-		OC_ex2_projvar_projhits, OC_ex2_projvar_projhitsmax, OC_ex2_projvar_projid,
-		OC_ex2_projvar_projlayerno, OC_ex2_projvar_projmisstime, OC_ex2_projvar_projpriority,
-		OC_ex2_projvar_projremanim, OC_ex2_projvar_projremove, OC_ex2_projvar_projremovetime,
-		OC_ex2_projvar_projsprpriority, OC_ex2_projvar_projstagebound, OC_ex2_projvar_remvelocity_x,
-		OC_ex2_projvar_remvelocity_y, OC_ex2_projvar_remvelocity_z, OC_ex2_projvar_scale_x,
-		OC_ex2_projvar_scale_y, OC_ex2_projvar_shadow_b, OC_ex2_projvar_shadow_g,
-		OC_ex2_projvar_shadow_r, OC_ex2_projvar_supermovetime, OC_ex2_projvar_teamside,
-		OC_ex2_projvar_time, OC_ex2_projvar_vel_x, OC_ex2_projvar_vel_y,
-		OC_ex2_projvar_vel_z, OC_ex2_projvar_velmul_x, OC_ex2_projvar_velmul_y,
-		OC_ex2_projvar_velmul_z, OC_ex2_projvar_xshear, OC_ex2_projvar_projshader:
-
-		// Common Inputs
-		flg := sys.bcStack.Pop()
-		// -2 means the string value is below it
-		var stringFlag BytecodeValue
-		if flg.ToI() == -2 {
-			stringFlag = sys.bcStack.Pop()
-		}
-		idx := int(sys.bcStack.Pop().ToI())
-		id := sys.bcStack.Pop().ToI()
-
-		// Find projectile
-		p := c.getSingleProj(id, idx, true)
-
-		// Handle Output
-		if p != nil {
-			switch opc {
-			case OC_ex2_projvar_accel_x:
-				sys.bcStack.PushF(p.accel[0] * p.localscl / oc.localscl)
-			case OC_ex2_projvar_accel_y:
-				sys.bcStack.PushF(p.accel[1] * p.localscl / oc.localscl)
-			case OC_ex2_projvar_accel_z:
-				sys.bcStack.PushF(p.accel[2] * p.localscl / oc.localscl)
-			case OC_ex2_projvar_angle:
-				sys.bcStack.PushF(p.rot.angle)
-			case OC_ex2_projvar_angle_x:
-				sys.bcStack.PushF(p.rot.xangle)
-			case OC_ex2_projvar_angle_y:
-				sys.bcStack.PushF(p.rot.yangle)
-			case OC_ex2_projvar_anim:
-				sys.bcStack.PushI(p.animNo)
-			case OC_ex2_projvar_animelem:
-				sys.bcStack.PushI(p.anim.curelem + 1)
-			case OC_ex2_projvar_animprefix:
-				if p.anim_ffx == "" {
-					sys.bcStack.PushS("s")
-				} else {
-					sys.bcStack.PushS(p.anim_ffx)
-				}
-			case OC_ex2_projvar_drawpal_group:
-				sys.bcStack.PushI(c.projDrawPal(p)[0])
-			case OC_ex2_projvar_drawpal_index:
-				sys.bcStack.PushI(c.projDrawPal(p)[1])
-			case OC_ex2_projvar_facing:
-				sys.bcStack.PushF(p.facing)
-			case OC_ex2_projvar_guardflag:
-				attr := flg.ToI()
-				if attr == -2 { // String flag popped above
-					attr = evalTriggerHitFlag(c, stringFlag)
-				}
-				if attr == -1 {
-					sys.bcStack.PushS(flagString(p.hitdef.guardflag))
-				} else {
-					sys.bcStack.PushB(p.hitdef.guardflag&attr != 0)
-				}
-			case OC_ex2_projvar_highbound:
-				sys.bcStack.PushI(int32(float32(p.heightbound[1]) * p.localscl / oc.localscl))
-			case OC_ex2_projvar_hitflag:
-				attr := flg.ToI()
-				if attr == -2 { // String flag popped above
-					attr = evalTriggerHitFlag(c, stringFlag)
-				}
-				if attr == -1 {
-					sys.bcStack.PushS(flagString(p.hitdef.hitflag))
-				} else {
-					sys.bcStack.PushB(p.hitdef.hitflag&attr != 0)
-				}
-			case OC_ex2_projvar_attr:
-				attr := flg.ToI()
-				if attr == -2 { // String flag popped above
-					attr = evalTriggerAttr(c, stringFlag)
-				}
-				if attr == -1 {
-					sys.bcStack.PushS(attrString(p.hitdef.attr))
-				} else {
-					sys.bcStack.PushB(p.hitdef.testAttr(attr))
-				}
-			case OC_ex2_projvar_lowbound:
-				sys.bcStack.PushI(int32(float32(p.heightbound[0]) * p.localscl / oc.localscl))
-			case OC_ex2_projvar_pausemovetime:
-				sys.bcStack.PushI(p.pausemovetime)
-			case OC_ex2_projvar_pos_x:
-				sys.bcStack.PushF((p.pos[0]*p.localscl - sys.cam.Pos[0]) / oc.localscl)
-			case OC_ex2_projvar_pos_y:
-				sys.bcStack.PushF(p.pos[1] * p.localscl / oc.localscl)
-			case OC_ex2_projvar_pos_z:
-				sys.bcStack.PushF(p.pos[2] * p.localscl / oc.localscl)
-			case OC_ex2_projvar_projcancelanim:
-				sys.bcStack.PushI(p.cancelanim)
-			case OC_ex2_projvar_projedgebound:
-				sys.bcStack.PushI(int32(float32(p.edgebound) * p.localscl / oc.localscl))
-			case OC_ex2_projvar_projhitanim:
-				sys.bcStack.PushI(p.hitanim)
-			case OC_ex2_projvar_projhits:
-				sys.bcStack.PushI(p.hits)
-			case OC_ex2_projvar_projhitsmax:
-				sys.bcStack.PushI(p.totalhits)
-			case OC_ex2_projvar_projid:
-				sys.bcStack.PushI(int32(p.id))
-			case OC_ex2_projvar_projlayerno:
-				sys.bcStack.PushI(p.layerno)
-			case OC_ex2_projvar_projmisstime:
-				sys.bcStack.PushI(p.curmisstime)
-			case OC_ex2_projvar_projpriority:
-				sys.bcStack.PushI(p.priority)
-			case OC_ex2_projvar_projremove:
-				sys.bcStack.PushB(p.remove)
-			case OC_ex2_projvar_projremanim:
-				sys.bcStack.PushI(p.remanim)
-			case OC_ex2_projvar_projremovetime:
-				sys.bcStack.PushI(p.removetime)
-			case OC_ex2_projvar_projsprpriority:
-				sys.bcStack.PushI(p.sprpriority)
-			case OC_ex2_projvar_projstagebound:
-				sys.bcStack.PushI(int32(float32(p.stagebound) * p.localscl / oc.localscl))
-			case OC_ex2_projvar_remvelocity_x:
-				sys.bcStack.PushF(p.remvelocity[0] * p.localscl / oc.localscl)
-			case OC_ex2_projvar_remvelocity_y:
-				sys.bcStack.PushF(p.remvelocity[1] * p.localscl / oc.localscl)
-			case OC_ex2_projvar_remvelocity_z:
-				sys.bcStack.PushF(p.remvelocity[2] * p.localscl / oc.localscl)
-			case OC_ex2_projvar_scale_x:
-				sys.bcStack.PushF(p.scale[0])
-			case OC_ex2_projvar_scale_y:
-				sys.bcStack.PushF(p.scale[1])
-			case OC_ex2_projvar_shadow_b:
-				sys.bcStack.PushI(p.shadow[2])
-			case OC_ex2_projvar_shadow_g:
-				sys.bcStack.PushI(p.shadow[1])
-			case OC_ex2_projvar_shadow_r:
-				sys.bcStack.PushI(p.shadow[0])
-			case OC_ex2_projvar_supermovetime:
-				sys.bcStack.PushI(p.supermovetime)
-			case OC_ex2_projvar_teamside:
-				sys.bcStack.PushI(int32(p.hitdef.teamside) + 1)
-			case OC_ex2_projvar_time:
-				sys.bcStack.PushI(p.time)
-			case OC_ex2_projvar_vel_x:
-				sys.bcStack.PushF(p.velocity[0] * p.localscl / oc.localscl)
-			case OC_ex2_projvar_vel_y:
-				sys.bcStack.PushF(p.velocity[1] * p.localscl / oc.localscl)
-			case OC_ex2_projvar_vel_z:
-				sys.bcStack.PushF(p.velocity[2] * p.localscl / oc.localscl)
-			case OC_ex2_projvar_velmul_x:
-				sys.bcStack.PushF(p.velmul[0])
-			case OC_ex2_projvar_velmul_y:
-				sys.bcStack.PushF(p.velmul[1])
-			case OC_ex2_projvar_velmul_z:
-				sys.bcStack.PushF(p.velmul[2])
-			case OC_ex2_projvar_xshear:
-				sys.bcStack.PushF(p.xshear)
-			case OC_ex2_projvar_projshader:
-				sys.bcStack.PushS(p.customShader.name)
-			}
-		} else {
-			sys.bcStack.Push(BytecodeUndefined())
-		}
 	// FightScreenState
 	case OC_ex2_fightscreenstate_fightdisplay:
 		sys.bcStack.PushB(sys.fightScreen.round.fightDisplayPhase == 1)
@@ -5257,37 +4975,290 @@ func (be BytecodeExp) run_ex3(c *Char, i *int, oc *Char) {
 		sys.bcStack.PushI(sys.motif.speech().varSide())
 	case OC_ex3_dialoguevar_skipped:
 		sys.bcStack.PushB(sys.motif.speech().varSkipped())
-	// ExplodVar
-	case OC_ex3_explodvar_pivot_x, OC_ex3_explodvar_pivot_y:
-		idx := int(sys.bcStack.Pop().ToI())
-		id := sys.bcStack.Pop().ToI()
-		if e := c.getSingleExplod(id, idx, true); e != nil {
-			switch opc {
-			case OC_ex3_explodvar_pivot_x:
-				sys.bcStack.PushF(e.rotPivot[0] * e.localscl / oc.localscl)
-			case OC_ex3_explodvar_pivot_y:
-				sys.bcStack.PushF(e.rotPivot[1] * e.localscl / oc.localscl)
-			}
-		} else {
-			sys.bcStack.Push(BytecodeUndefined())
-		}
-	// ProjVar
-	case OC_ex3_projvar_pivot_x, OC_ex3_projvar_pivot_y:
-		sys.bcStack.Pop() // Only the flag params use this value
-		idx := int(sys.bcStack.Pop().ToI())
-		id := sys.bcStack.Pop().ToI()
-		if p := c.getSingleProj(id, idx, true); p != nil {
-			switch opc {
-			case OC_ex3_projvar_pivot_x:
-				sys.bcStack.PushF(p.rotPivot[0] * p.localscl / oc.localscl)
-			case OC_ex3_projvar_pivot_y:
-				sys.bcStack.PushF(p.rotPivot[1] * p.localscl / oc.localscl)
-			}
-		} else {
-			sys.bcStack.Push(BytecodeUndefined())
-		}
 	default:
 		LogMessage("%v", be[*i-1])
+		c.panic("Invalid bytecode OpCode encountered")
+	}
+}
+
+func (be BytecodeExp) run_explodvar(c *Char, i *int, oc *Char) {
+	(*i)++
+	opc := be[*i-1]
+
+	// Common Inputs
+	idx := int(sys.bcStack.Pop().ToI())
+	id := sys.bcStack.Pop().ToI()
+
+	// Find explod
+	e := c.getSingleExplod(id, idx, true)
+	if e == nil {
+		sys.bcStack.Push(BytecodeUndefined())
+		return
+	}
+
+	// Handle Output
+	switch opc {
+	case OC_explodvar_accel_x:
+		sys.bcStack.PushF(e.accel[0] * c.localscl / oc.localscl)
+	case OC_explodvar_accel_y:
+		sys.bcStack.PushF(e.accel[1] * c.localscl / oc.localscl)
+	case OC_explodvar_accel_z:
+		sys.bcStack.PushF(e.accel[2] * c.localscl / oc.localscl)
+	case OC_explodvar_anim:
+		sys.bcStack.PushI(e.animNo)
+	case OC_explodvar_animelem:
+		sys.bcStack.PushI(e.anim.curelem + 1)
+	case OC_explodvar_animelemtime:
+		sys.bcStack.PushI(e.anim.curelemtime)
+	case OC_explodvar_animloopcount:
+		sys.bcStack.PushI(e.anim.loopcount)
+	case OC_explodvar_animplayerno:
+		sys.bcStack.PushI(int32(e.animPN) + 1)
+	case OC_explodvar_animprefix:
+		if e.anim_ffx == "" {
+			sys.bcStack.PushS("s")
+		} else {
+			sys.bcStack.PushS(e.anim_ffx)
+		}
+	case OC_explodvar_animtime:
+		sys.bcStack.PushI(e.anim.AnimTime())
+	case OC_explodvar_angle:
+		sys.bcStack.PushF(e.rot.angle + e.interpolate_rot[0].angle)
+	case OC_explodvar_angle_x:
+		sys.bcStack.PushF(e.rot.xangle + e.interpolate_rot[0].xangle)
+	case OC_explodvar_angle_y:
+		sys.bcStack.PushF(e.rot.yangle + e.interpolate_rot[0].yangle)
+	case OC_explodvar_bindid:
+		sys.bcStack.PushI(e.bindId)
+	case OC_explodvar_bindtime:
+		sys.bcStack.PushI(e.bindtime)
+	case OC_explodvar_drawpal_group:
+		sys.bcStack.PushI(c.explodDrawPal(e)[0])
+	case OC_explodvar_drawpal_index:
+		sys.bcStack.PushI(c.explodDrawPal(e)[1])
+	case OC_explodvar_facing:
+		sys.bcStack.PushI(int32(e.trueFacing()))
+	case OC_explodvar_friction_x:
+		sys.bcStack.PushF(e.friction[0])
+	case OC_explodvar_friction_y:
+		sys.bcStack.PushF(e.friction[1])
+	case OC_explodvar_friction_z:
+		sys.bcStack.PushF(e.friction[2])
+	case OC_explodvar_id:
+		sys.bcStack.PushI(e.id)
+	case OC_explodvar_ignorehitpause:
+		sys.bcStack.PushB(e.ignorehitpause)
+	case OC_explodvar_layerno:
+		sys.bcStack.PushI(e.layerno)
+	case OC_explodvar_pausemovetime:
+		sys.bcStack.PushI(e.pausemovetime)
+	case OC_explodvar_pivot_x:
+		sys.bcStack.PushF(e.rotPivot[0] * e.localscl / oc.localscl)
+	case OC_explodvar_pivot_y:
+		sys.bcStack.PushF(e.rotPivot[1] * e.localscl / oc.localscl)
+	case OC_explodvar_pos_x:
+		eposx := e.pos[0] + e.offset[0] + e.relativePos[0] + e.interpolate_pos[0]
+		camOff := sys.cam.Pos[0] / oc.localscl
+		sys.bcStack.PushF(eposx*c.localscl/oc.localscl - camOff)
+	case OC_explodvar_pos_y:
+		eposy := e.pos[1] + e.offset[1] + e.relativePos[1] + e.interpolate_pos[1]
+		sys.bcStack.PushF(eposy * c.localscl / oc.localscl)
+	case OC_explodvar_pos_z:
+		eposz := e.pos[2] + e.offset[2] + e.relativePos[2] + e.interpolate_pos[2]
+		sys.bcStack.PushF(eposz * c.localscl / oc.localscl)
+	case OC_explodvar_removetime:
+		sys.bcStack.PushI(e.removetime)
+	case OC_explodvar_scale_x:
+		sys.bcStack.PushF(e.scale[0] * e.interpolate_scale[0])
+	case OC_explodvar_scale_y:
+		sys.bcStack.PushF(e.scale[1] * e.interpolate_scale[1])
+	case OC_explodvar_spriteplayerno:
+		sys.bcStack.PushI(int32(e.spritePN) + 1)
+	case OC_explodvar_sprpriority:
+		sys.bcStack.PushI(e.sprpriority)
+	case OC_explodvar_time:
+		sys.bcStack.PushI(e.time)
+	case OC_explodvar_vel_x:
+		sys.bcStack.PushF(e.velocity[0] * c.localscl / oc.localscl)
+	case OC_explodvar_vel_y:
+		sys.bcStack.PushF(e.velocity[1] * c.localscl / oc.localscl)
+	case OC_explodvar_vel_z:
+		sys.bcStack.PushF(e.velocity[2] * c.localscl / oc.localscl)
+	case OC_explodvar_xshear:
+		sys.bcStack.PushF(e.xshear)
+	case OC_explodvar_shader:
+		sys.bcStack.PushS(e.customShader.name)
+	default:
+		LogMessage("%v", opc)
+		c.panic("Invalid bytecode OpCode encountered")
+	}
+}
+
+func (be BytecodeExp) run_projvar(c *Char, i *int, oc *Char) {
+	(*i)++
+	opc := be[*i-1]
+
+	// Common Inputs
+	flg := sys.bcStack.Pop()
+	// -2 means the string value is below it
+	var stringFlag BytecodeValue
+	if flg.ToI() == -2 {
+		stringFlag = sys.bcStack.Pop()
+	}
+	idx := int(sys.bcStack.Pop().ToI())
+	id := sys.bcStack.Pop().ToI()
+
+	// Find projectile
+	p := c.getSingleProj(id, idx, true)
+	if p == nil {
+		sys.bcStack.Push(BytecodeUndefined())
+		return
+	}
+
+	// Handle Output
+	switch opc {
+	case OC_projvar_accel_x:
+		sys.bcStack.PushF(p.accel[0] * p.localscl / oc.localscl)
+	case OC_projvar_accel_y:
+		sys.bcStack.PushF(p.accel[1] * p.localscl / oc.localscl)
+	case OC_projvar_accel_z:
+		sys.bcStack.PushF(p.accel[2] * p.localscl / oc.localscl)
+	case OC_projvar_angle:
+		sys.bcStack.PushF(p.rot.angle)
+	case OC_projvar_angle_x:
+		sys.bcStack.PushF(p.rot.xangle)
+	case OC_projvar_angle_y:
+		sys.bcStack.PushF(p.rot.yangle)
+	case OC_projvar_anim:
+		sys.bcStack.PushI(p.animNo)
+	case OC_projvar_animelem:
+		sys.bcStack.PushI(p.anim.curelem + 1)
+	case OC_projvar_animprefix:
+		if p.anim_ffx == "" {
+			sys.bcStack.PushS("s")
+		} else {
+			sys.bcStack.PushS(p.anim_ffx)
+		}
+	case OC_projvar_drawpal_group:
+		sys.bcStack.PushI(c.projDrawPal(p)[0])
+	case OC_projvar_drawpal_index:
+		sys.bcStack.PushI(c.projDrawPal(p)[1])
+	case OC_projvar_facing:
+		sys.bcStack.PushF(p.facing)
+	case OC_projvar_guardflag:
+		attr := flg.ToI()
+		if attr == -2 { // String flag popped above
+			attr = evalTriggerHitFlag(c, stringFlag)
+		}
+		if attr == -1 {
+			sys.bcStack.PushS(flagString(p.hitdef.guardflag))
+		} else {
+			sys.bcStack.PushB(p.hitdef.guardflag&attr != 0)
+		}
+	case OC_projvar_highbound:
+		sys.bcStack.PushI(int32(float32(p.heightbound[1]) * p.localscl / oc.localscl))
+	case OC_projvar_hitflag:
+		attr := flg.ToI()
+		if attr == -2 { // String flag popped above
+			attr = evalTriggerHitFlag(c, stringFlag)
+		}
+		if attr == -1 {
+			sys.bcStack.PushS(flagString(p.hitdef.hitflag))
+		} else {
+			sys.bcStack.PushB(p.hitdef.hitflag&attr != 0)
+		}
+	case OC_projvar_attr:
+		attr := flg.ToI()
+		if attr == -2 { // String flag popped above
+			attr = evalTriggerAttr(c, stringFlag)
+		}
+		if attr == -1 {
+			sys.bcStack.PushS(attrString(p.hitdef.attr))
+		} else {
+			sys.bcStack.PushB(p.hitdef.testAttr(attr))
+		}
+	case OC_projvar_lowbound:
+		sys.bcStack.PushI(int32(float32(p.heightbound[0]) * p.localscl / oc.localscl))
+	case OC_projvar_pausemovetime:
+		sys.bcStack.PushI(p.pausemovetime)
+	case OC_projvar_pivot_x:
+		sys.bcStack.PushF(p.rotPivot[0] * p.localscl / oc.localscl)
+	case OC_projvar_pivot_y:
+		sys.bcStack.PushF(p.rotPivot[1] * p.localscl / oc.localscl)
+	case OC_projvar_pos_x:
+		sys.bcStack.PushF((p.pos[0]*p.localscl - sys.cam.Pos[0]) / oc.localscl)
+	case OC_projvar_pos_y:
+		sys.bcStack.PushF(p.pos[1] * p.localscl / oc.localscl)
+	case OC_projvar_pos_z:
+		sys.bcStack.PushF(p.pos[2] * p.localscl / oc.localscl)
+	case OC_projvar_projcancelanim:
+		sys.bcStack.PushI(p.cancelanim)
+	case OC_projvar_projedgebound:
+		sys.bcStack.PushI(int32(float32(p.edgebound) * p.localscl / oc.localscl))
+	case OC_projvar_projhitanim:
+		sys.bcStack.PushI(p.hitanim)
+	case OC_projvar_projhits:
+		sys.bcStack.PushI(p.hits)
+	case OC_projvar_projhitsmax:
+		sys.bcStack.PushI(p.totalhits)
+	case OC_projvar_projid:
+		sys.bcStack.PushI(int32(p.id))
+	case OC_projvar_projlayerno:
+		sys.bcStack.PushI(p.layerno)
+	case OC_projvar_projmisstime:
+		sys.bcStack.PushI(p.curmisstime)
+	case OC_projvar_projpriority:
+		sys.bcStack.PushI(p.priority)
+	case OC_projvar_projremove:
+		sys.bcStack.PushB(p.remove)
+	case OC_projvar_projremanim:
+		sys.bcStack.PushI(p.remanim)
+	case OC_projvar_projremovetime:
+		sys.bcStack.PushI(p.removetime)
+	case OC_projvar_projsprpriority:
+		sys.bcStack.PushI(p.sprpriority)
+	case OC_projvar_projstagebound:
+		sys.bcStack.PushI(int32(float32(p.stagebound) * p.localscl / oc.localscl))
+	case OC_projvar_remvelocity_x:
+		sys.bcStack.PushF(p.remvelocity[0] * p.localscl / oc.localscl)
+	case OC_projvar_remvelocity_y:
+		sys.bcStack.PushF(p.remvelocity[1] * p.localscl / oc.localscl)
+	case OC_projvar_remvelocity_z:
+		sys.bcStack.PushF(p.remvelocity[2] * p.localscl / oc.localscl)
+	case OC_projvar_scale_x:
+		sys.bcStack.PushF(p.scale[0])
+	case OC_projvar_scale_y:
+		sys.bcStack.PushF(p.scale[1])
+	case OC_projvar_shadow_b:
+		sys.bcStack.PushI(p.shadow[2])
+	case OC_projvar_shadow_g:
+		sys.bcStack.PushI(p.shadow[1])
+	case OC_projvar_shadow_r:
+		sys.bcStack.PushI(p.shadow[0])
+	case OC_projvar_supermovetime:
+		sys.bcStack.PushI(p.supermovetime)
+	case OC_projvar_teamside:
+		sys.bcStack.PushI(int32(p.hitdef.teamside) + 1)
+	case OC_projvar_time:
+		sys.bcStack.PushI(p.time)
+	case OC_projvar_vel_x:
+		sys.bcStack.PushF(p.velocity[0] * p.localscl / oc.localscl)
+	case OC_projvar_vel_y:
+		sys.bcStack.PushF(p.velocity[1] * p.localscl / oc.localscl)
+	case OC_projvar_vel_z:
+		sys.bcStack.PushF(p.velocity[2] * p.localscl / oc.localscl)
+	case OC_projvar_velmul_x:
+		sys.bcStack.PushF(p.velmul[0])
+	case OC_projvar_velmul_y:
+		sys.bcStack.PushF(p.velmul[1])
+	case OC_projvar_velmul_z:
+		sys.bcStack.PushF(p.velmul[2])
+	case OC_projvar_xshear:
+		sys.bcStack.PushF(p.xshear)
+	case OC_projvar_projshader:
+		sys.bcStack.PushS(p.customShader.name)
+	default:
+		LogMessage("%v", opc)
 		c.panic("Invalid bytecode OpCode encountered")
 	}
 }
