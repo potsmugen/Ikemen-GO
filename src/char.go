@@ -14116,7 +14116,7 @@ func (c *Char) spriteData(p [3]float32, interpolate bool) *SpriteData {
 
 	if c.csf(CSF_angledraw) {
 		rot = c.rot
-		rotPivot = [2]float32{c.angleDrawPivot[0] * c.localscl, c.angleDrawPivot[1] * c.localscl}
+		rotPivot = [2]float32{c.angleDrawPivot[0] * c.localscl * c.facing, c.angleDrawPivot[1] * c.localscl}
 		if c.facing < 0 {
 			rot.angle *= -1
 			rot.yangle *= -1
