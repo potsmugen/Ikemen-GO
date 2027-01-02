@@ -1081,6 +1081,10 @@ func (c *CharCompiler) explodSub(is IniSection, sc *StateControllerBase) error {
 		explod_xangle, VT_Float, 1, false); err != nil {
 		return err
 	}
+	if err := c.paramValue(is, sc, "pivot",
+		explod_pivot, VT_Float, 2, false); err != nil {
+		return err
+	}
 	if err := c.paramValue(is, sc, "xshear",
 		explod_xshear, VT_Float, 1, false); err != nil {
 		return err
@@ -2568,6 +2572,10 @@ func (c *CharCompiler) projectileSub(is IniSection, sc *StateControllerBase) err
 	}
 	if err := c.paramValue(is, sc, "projyangle",
 		projectile_projyangle, VT_Float, 1, false); err != nil {
+		return err
+	}
+	if err := c.paramValue(is, sc, "projpivot",
+		projectile_projpivot, VT_Float, 2, false); err != nil {
 		return err
 	}
 	if err := c.paramValue(is, sc, "projclsnscale",

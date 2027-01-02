@@ -869,7 +869,7 @@ index
 Expression 2
 
 param
-Valid values are accel x, accel y, angle, angle x, angle y, anim, animelem, animelemtime, animloopcount (nightly build only), animprefix (nightly build only), bindid, bindtime, facing, drawpal.group, drawpal.index, ID, layerno, pausemovetime, pos x, pos y, removetime, scale x, scale y, shader, sprpriority, time, vel x, vel y
+Valid values are accel x, accel y, angle, angle x, angle y, anim, animelem, animelemtime, animloopcount (nightly build only), animprefix (nightly build only), bindid, bindtime, facing, drawpal.group, drawpal.index, ID, layerno, pausemovetime, pivot x (nightly build only), pivot y (nightly build only), pos x, pos y, removetime, scale x, scale y, shader, sprpriority, time, vel x, vel y
 
 **Return type:**
 int or float
@@ -2321,7 +2321,7 @@ index
 Expression 2
 
 param
-Valid values are accel x, accel y, angle, angle x, angle y, anim, animelem, animprefix (nightly build only), attr, drawpal.group, drawpal.index, guardflag, highbound, hitflag, layerno, lowbound, pausemovetime, pos x, pos y, projcancelanim, projedgebound, projhitanim, projhits, projID, projmisstime, projpriority, projremove, projremovetime, projremanim, projstagebound, remvelocity x, remvelocity y, scale x, scale y, shader, shadow r, shadow g, shadow b, sprpriority, teamside, vel x, vel y, velmul x, velmul y
+Valid values are accel x, accel y, angle, angle x, angle y, anim, animelem, animprefix (nightly build only), attr, drawpal.group, drawpal.index, guardflag, highbound, hitflag, layerno, lowbound, pausemovetime, pivot x (nightly build only), pivot y (nightly build only), pos x, pos y, projcancelanim, projedgebound, projhitanim, projhits, projID, projmisstime, projpriority, projremove, projremovetime, projremanim, projstagebound, remvelocity x, remvelocity y, scale x, scale y, shader, shadow r, shadow g, shadow b, sprpriority, teamside, vel x, vel y, velmul x, velmul y
 
 **Return type:**
 int or float

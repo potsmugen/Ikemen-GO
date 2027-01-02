@@ -7495,6 +7495,10 @@ func triggerFunctions(l *lua.LState) {
 				lv = lua.LNumber(e.layerno)
 			case "pausemovetime":
 				lv = lua.LNumber(e.pausemovetime)
+			case "pivot x":
+				lv = lua.LNumber(e.rotPivot[0])
+			case "pivot y":
+				lv = lua.LNumber(e.rotPivot[1])
 			case "pos x":
 				lv = lua.LNumber(e.pos[0] + e.offset[0] + e.relativePos[0] + e.interpolate_pos[0])
 			case "pos y":
@@ -9037,6 +9041,10 @@ func triggerFunctions(l *lua.LState) {
 				lv = lua.LNumber(p.heightbound[0])
 			case "pausemovetime":
 				lv = lua.LNumber(p.pausemovetime)
+			case "pivot x":
+				lv = lua.LNumber(p.rotPivot[0])
+			case "pivot y":
+				lv = lua.LNumber(p.rotPivot[1])
 			case "pos x":
 				lv = lua.LNumber(p.pos[0])
 			case "pos y":

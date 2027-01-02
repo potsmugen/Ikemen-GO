@@ -863,6 +863,14 @@ Layer number 1 is effectively the same as the legacy `ontop` parameter.
 Applies palette effects to the explod. Accepts the [PalFX](State-controllers-(changed).md#changed_palfx) parameters with the `palfx.` prefix, for example `palfx.hue`. <!-- inherit: palfx prefix=palfx. -->
 Requires `ownpal` to be a nonzero value.
 
+### <a name="changed_explod_pivot">pivot</a> (nightly build only)
+
+**pivot = *pivot_x*, *pivot_y* (float, float)**
+
+Shifts the explod's rotation center by the specified x and y offsets.
+Positive x is towards the front of the explod
+Defaults to 0, 0.
+
 ### <a name="changed_explod_projection">Projection</a>
 
 Affect how the explod is drawn when `xangle` or `yangle` is not zero.
@@ -1824,6 +1832,14 @@ Specify on which layer the projectile should be drawn. Valid values are -1, 0 an
 ### <a name="changed_projectile_projfocallenth">ProjFocalLength</a>
 
 Focal Length of the projection. Does nothing when projection is not perspective or perspective2.
+
+### <a name="changed_projectile_projpivot">ProjPivot</a> (nightly build only)
+
+**projpivot = *pivot_x*, *pivot_y* (float, float)**
+
+Shifts the projectile's rotation center by the specified x and y offsets.
+Positive x is towards the front of the projectile.
+Defaults to 0, 0.
 
 ### <a name="changed_projectile_projprojection">ProjProjection</a>
 

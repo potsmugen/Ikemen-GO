@@ -1310,6 +1310,10 @@ const (
 	OC_ex3_dialoguevar_playerid
 	OC_ex3_dialoguevar_side
 	OC_ex3_dialoguevar_skipped
+	OC_ex3_explodvar_pivot_x
+	OC_ex3_explodvar_pivot_y
+	OC_ex3_projvar_pivot_x
+	OC_ex3_projvar_pivot_y
 )
 
 // The first static entries are the compiler's and last while the char is loaded
@@ -5253,6 +5257,35 @@ func (be BytecodeExp) run_ex3(c *Char, i *int, oc *Char) {
 		sys.bcStack.PushI(sys.motif.speech().varSide())
 	case OC_ex3_dialoguevar_skipped:
 		sys.bcStack.PushB(sys.motif.speech().varSkipped())
+	// ExplodVar
+	case OC_ex3_explodvar_pivot_x, OC_ex3_explodvar_pivot_y:
+		idx := int(sys.bcStack.Pop().ToI())
+		id := sys.bcStack.Pop().ToI()
+		if e := c.getSingleExplod(id, idx, true); e != nil {
+			switch opc {
+			case OC_ex3_explodvar_pivot_x:
+				sys.bcStack.PushF(e.rotPivot[0] * e.localscl / oc.localscl)
+			case OC_ex3_explodvar_pivot_y:
+				sys.bcStack.PushF(e.rotPivot[1] * e.localscl / oc.localscl)
+			}
+		} else {
+			sys.bcStack.Push(BytecodeUndefined())
+		}
+	// ProjVar
+	case OC_ex3_projvar_pivot_x, OC_ex3_projvar_pivot_y:
+		sys.bcStack.Pop() // Only the flag params use this value
+		idx := int(sys.bcStack.Pop().ToI())
+		id := sys.bcStack.Pop().ToI()
+		if p := c.getSingleProj(id, idx, true); p != nil {
+			switch opc {
+			case OC_ex3_projvar_pivot_x:
+				sys.bcStack.PushF(p.rotPivot[0] * p.localscl / oc.localscl)
+			case OC_ex3_projvar_pivot_y:
+				sys.bcStack.PushF(p.rotPivot[1] * p.localscl / oc.localscl)
+			}
+		} else {
+			sys.bcStack.Push(BytecodeUndefined())
+		}
 	default:
 		LogMessage("%v", be[*i-1])
 		c.panic("Invalid bytecode OpCode encountered")
@@ -7063,6 +7096,7 @@ const (
 	explod_angle
 	explod_yangle
 	explod_xangle
+	explod_pivot
 	explod_xshear
 	explod_projection
 	explod_focallength
@@ -7286,6 +7320,11 @@ func (sc explod) Run(c *Char, _ []int32) bool {
 			e.rot.angle = exp[0].evalF(c)
 		case explod_xangle:
 			e.rot.xangle = exp[0].evalF(c)
+		case explod_pivot:
+			e.rotPivot[0] = exp[0].evalF(c) * redirscale
+			if len(exp) > 1 {
+				e.rotPivot[1] = exp[1].evalF(c) * redirscale
+			}
 		case explod_xshear:
 			e.xshear = exp[0].evalF(c)
 		case explod_yangle:
@@ -7894,6 +7933,17 @@ func (sc modifyExplod) Run(c *Char, _ []int32) bool {
 			modifiers = append(modifiers, func(e *Explod) {
 				e.rot.xangle = xa
 			})
+		case explod_pivot:
+			px := exp[0].evalF(c) * redirscale
+			modifiers = append(modifiers, func(e *Explod) {
+				e.rotPivot[0] = px
+			})
+			if len(exp) > 1 {
+				py := exp[1].evalF(c) * redirscale
+				modifiers = append(modifiers, func(e *Explod) {
+					e.rotPivot[1] = py
+				})
+			}
 		case explod_xshear:
 			xs := exp[0].evalF(c)
 			modifiers = append(modifiers, func(e *Explod) {
@@ -9085,6 +9135,7 @@ const (
 	projectile_projangle
 	projectile_projxangle
 	projectile_projyangle
+	projectile_projpivot
 	projectile_projclsnscale
 	projectile_projclsnangle
 	projectile_offset
@@ -9224,6 +9275,11 @@ func (sc projectile) Run(c *Char, _ []int32) bool {
 			p.rot.yangle = exp[0].evalF(c)
 		case projectile_projxangle:
 			p.rot.xangle = exp[0].evalF(c)
+		case projectile_projpivot:
+			p.rotPivot[0] = exp[0].evalF(c) * redirscale
+			if len(exp) > 1 {
+				p.rotPivot[1] = exp[1].evalF(c) * redirscale
+			}
 		case projectile_offset:
 			offx = exp[0].evalF(c) * redirscale
 			if len(exp) > 1 {
@@ -9698,6 +9754,17 @@ func (sc modifyProjectile) Run(c *Char, _ []int32) bool {
 			modifiers = append(modifiers, func(p *Projectile) {
 				p.rot.xangle = xa
 			})
+		case projectile_projpivot:
+			px := exp[0].evalF(c) * redirscale
+			modifiers = append(modifiers, func(p *Projectile) {
+				p.rotPivot[0] = px
+			})
+			if len(exp) > 1 {
+				py := exp[1].evalF(c) * redirscale
+				modifiers = append(modifiers, func(p *Projectile) {
+					p.rotPivot[1] = py
+				})
+			}
 		//case projectile_offset: // Pointless because it's only used when the projectile is created
 		case projectile_projsprpriority:
 			v1 := exp[0].evalI(c)

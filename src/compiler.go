@@ -2696,6 +2696,7 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 		}
 		c.token = c.tokenizer(in)
 
+		opct := OC_ex2_
 		vname := c.token
 
 		switch vname {
@@ -2772,6 +2773,18 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 			opc = OC_ex2_explodvar_layerno
 		case "pausemovetime":
 			opc = OC_ex2_explodvar_pausemovetime
+		case "pivot":
+			opct = OC_ex3_
+			c.token = c.tokenizer(in)
+
+			switch c.token {
+			case "x":
+				opc = OC_ex3_explodvar_pivot_x
+			case "y":
+				opc = OC_ex3_explodvar_pivot_y
+			default:
+				return bvNone(), Error(fmt.Sprintf("Invalid ExplodVar pivot argument: %s", c.token))
+			}
 		case "pos":
 			c.token = c.tokenizer(in)
 
@@ -2822,7 +2835,8 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 		default:
 			return bvNone(), Error(fmt.Sprintf("Invalid ExplodVar angle argument: %s", vname))
 		}
-		if opc != OC_ex2_explodvar_angle {
+		// Angle without an axis has already read the parenthesis
+		if c.token != ")" {
 			c.token = c.tokenizer(in)
 
 			if err := c.checkClosingParenthesis(); err != nil {
@@ -2840,7 +2854,7 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 		// Just in case anybody else bangs their head against a wall with redirects:
 		// it is imperative that the be1.append(opcodetype, opcode) comes after the
 		// rd out.appendI32Op(OC_run_caller, int32(len(be1)))
-		be1.append(OC_ex2_, opc)
+		be1.append(opct, opc)
 		out.append(be1...)
 	case "facing":
 		out.append(OC_facing)
@@ -3694,6 +3708,7 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 		}
 		c.token = c.tokenizer(in)
 
+		opct := OC_ex2_
 		vname := c.token
 		isFlag := false
 
@@ -3751,6 +3766,18 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 			opc = OC_ex2_projvar_lowbound
 		case "pausemovetime":
 			opc = OC_ex2_projvar_pausemovetime
+		case "pivot":
+			opct = OC_ex3_
+			c.token = c.tokenizer(in)
+
+			switch c.token {
+			case "x":
+				opc = OC_ex3_projvar_pivot_x
+			case "y":
+				opc = OC_ex3_projvar_pivot_y
+			default:
+				return bvNone(), Error(fmt.Sprintf("Invalid ProjVar pivot argument: %s", c.token))
+			}
 		case "pos":
 			c.token = c.tokenizer(in)
 
@@ -3868,7 +3895,8 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 		default:
 			return bvNone(), Error(fmt.Sprintf("Invalid ProjVar argument: %s", vname))
 		}
-		if opc != OC_ex2_projvar_angle {
+		// Angle without an axis has already read the parenthesis
+		if c.token != ")" {
 			c.token = c.tokenizer(in)
 
 			if err := c.checkClosingParenthesis(); err != nil {
@@ -3920,7 +3948,7 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 		// Just in case anybody else bangs their head against a wall with redirects:
 		// it is imperative that the be1.append(opcodetype, opcode) comes after the
 		// rd out.appendI32Op(OC_run_caller, int32(len(be1)))
-		be1.append(OC_ex2_, opc)
+		be1.append(opct, opc)
 		out.append(be1...)
 		if negate {
 			out.append(OC_blnot)

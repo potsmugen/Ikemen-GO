@@ -1917,6 +1917,7 @@ type Explod struct {
 	remappal             [2]int32
 	ignorehitpause       bool
 	rot                  Rotation
+	rotPivot             [2]float32
 	xshear               float32
 	projection           Projection
 	fLength              float32
@@ -2329,8 +2330,11 @@ func (e *Explod) update() {
 				e.scale = [2]float32{syncChar.size.xscale * syncChar.angleDrawScale[0], syncChar.size.yscale * syncChar.angleDrawScale[1]}
 				if syncChar.csf(CSF_angledraw) {
 					e.rot = syncChar.rot
+					pivotScale := syncChar.localscl / e.localscl
+					e.rotPivot = [2]float32{syncChar.angleDrawPivot[0] * pivotScale, syncChar.angleDrawPivot[1] * pivotScale}
 				} else {
 					e.rot = Rotation{}
+					e.rotPivot = [2]float32{0, 0}
 				}
 				e.window = syncChar.window
 				e.xshear = syncChar.xshear
@@ -2565,6 +2569,7 @@ func (e *Explod) spriteData(pos3 [3]float32, interpolate bool) *SpriteData {
 	sd.priority = e.sprpriority + int32(pos3[2]*e.localscl)
 	sd.under = e.under
 	sd.rot = rot
+	sd.rotPivot = [2]float32{e.rotPivot[0] * e.localscl * facing, e.rotPivot[1] * e.localscl * e.vfacing}
 	sd.screen = e.space == Space_screen
 	sd.undarken = parent != nil && parent.ignoreDarkenTime > 0
 	sd.facing = facing
@@ -2872,6 +2877,7 @@ type Projectile struct {
 	aimg            *AfterImage
 	palfx           *PalFX
 	window          [4]float32
+	rotPivot        [2]float32
 	xshear          float32
 	localscl        float32
 	baselocalscl    float32
@@ -3509,6 +3515,7 @@ func (p *Projectile) spriteData(pos3 [3]float32, interpolate bool) *SpriteData {
 	sd.layerno = p.layerno
 	sd.priority = p.sprpriority + int32(p.pos[2]*p.localscl)
 	sd.rot = rot
+	sd.rotPivot = [2]float32{p.rotPivot[0] * p.localscl * p.facing, p.rotPivot[1] * p.localscl}
 	sd.undarken = owner != nil && owner.ignoreDarkenTime > 0
 	sd.facing = p.facing
 	sd.projection = int32(p.projection)
