@@ -1249,6 +1249,7 @@ const (
 	OC_explodvar_pausemovetime
 	OC_explodvar_pivot_x
 	OC_explodvar_pivot_y
+	OC_explodvar_pivot_z
 	OC_explodvar_pos_x
 	OC_explodvar_pos_y
 	OC_explodvar_pos_z
@@ -1284,6 +1285,7 @@ const (
 	OC_projvar_pausemovetime
 	OC_projvar_pivot_x
 	OC_projvar_pivot_y
+	OC_projvar_pivot_z
 	OC_projvar_pos_x
 	OC_projvar_pos_y
 	OC_projvar_pos_z
@@ -5056,6 +5058,8 @@ func (be BytecodeExp) run_explodvar(c *Char, i *int, oc *Char) {
 		sys.bcStack.PushF(e.rotPivot[0] * e.localscl / oc.localscl)
 	case OC_explodvar_pivot_y:
 		sys.bcStack.PushF(e.rotPivot[1] * e.localscl / oc.localscl)
+	case OC_explodvar_pivot_z:
+		sys.bcStack.PushF(e.rotPivot[2] * e.localscl / oc.localscl)
 	case OC_explodvar_pos_x:
 		eposx := e.pos[0] + e.offset[0] + e.relativePos[0] + e.interpolate_pos[0]
 		camOff := sys.cam.Pos[0] / oc.localscl
@@ -5185,6 +5189,8 @@ func (be BytecodeExp) run_projvar(c *Char, i *int, oc *Char) {
 		sys.bcStack.PushF(p.rotPivot[0] * p.localscl / oc.localscl)
 	case OC_projvar_pivot_y:
 		sys.bcStack.PushF(p.rotPivot[1] * p.localscl / oc.localscl)
+	case OC_projvar_pivot_z:
+		sys.bcStack.PushF(p.rotPivot[2] * p.localscl / oc.localscl)
 	case OC_projvar_pos_x:
 		sys.bcStack.PushF((p.pos[0]*p.localscl - sys.cam.Pos[0]) / oc.localscl)
 	case OC_projvar_pos_y:
@@ -7295,6 +7301,9 @@ func (sc explod) Run(c *Char, _ []int32) bool {
 			e.rotPivot[0] = exp[0].evalF(c) * redirscale
 			if len(exp) > 1 {
 				e.rotPivot[1] = exp[1].evalF(c) * redirscale
+				if len(exp) > 2 {
+					e.rotPivot[2] = exp[2].evalF(c) * redirscale
+				}
 			}
 		case explod_xshear:
 			e.xshear = exp[0].evalF(c)
@@ -7914,6 +7923,12 @@ func (sc modifyExplod) Run(c *Char, _ []int32) bool {
 				modifiers = append(modifiers, func(e *Explod) {
 					e.rotPivot[1] = py
 				})
+				if len(exp) > 2 {
+					pz := exp[2].evalF(c) * redirscale
+					modifiers = append(modifiers, func(e *Explod) {
+						e.rotPivot[2] = pz
+					})
+				}
 			}
 		case explod_xshear:
 			xs := exp[0].evalF(c)
@@ -9250,6 +9265,9 @@ func (sc projectile) Run(c *Char, _ []int32) bool {
 			p.rotPivot[0] = exp[0].evalF(c) * redirscale
 			if len(exp) > 1 {
 				p.rotPivot[1] = exp[1].evalF(c) * redirscale
+				if len(exp) > 2 {
+					p.rotPivot[2] = exp[2].evalF(c) * redirscale
+				}
 			}
 		case projectile_offset:
 			offx = exp[0].evalF(c) * redirscale
@@ -9735,6 +9753,12 @@ func (sc modifyProjectile) Run(c *Char, _ []int32) bool {
 				modifiers = append(modifiers, func(p *Projectile) {
 					p.rotPivot[1] = py
 				})
+				if len(exp) > 2 {
+					pz := exp[2].evalF(c) * redirscale
+					modifiers = append(modifiers, func(p *Projectile) {
+						p.rotPivot[2] = pz
+					})
+				}
 			}
 		//case projectile_offset: // Pointless because it's only used when the projectile is created
 		case projectile_projsprpriority:
@@ -12069,6 +12093,9 @@ func (sc angleDraw) Run(c *Char, _ []int32) bool {
 			crun.angleDrawPivot[0] = exp[0].evalF(c) * redirscale
 			if len(exp) > 1 {
 				crun.angleDrawPivot[1] = exp[1].evalF(c) * redirscale
+				if len(exp) > 2 {
+					crun.angleDrawPivot[2] = exp[2].evalF(c) * redirscale
+				}
 			}
 		}
 		return true

@@ -7499,6 +7499,8 @@ func triggerFunctions(l *lua.LState) {
 				lv = lua.LNumber(e.rotPivot[0])
 			case "pivot y":
 				lv = lua.LNumber(e.rotPivot[1])
+			case "pivot z":
+				lv = lua.LNumber(e.rotPivot[2])
 			case "pos x":
 				lv = lua.LNumber(e.pos[0] + e.offset[0] + e.relativePos[0] + e.interpolate_pos[0])
 			case "pos y":
@@ -9045,6 +9047,8 @@ func triggerFunctions(l *lua.LState) {
 				lv = lua.LNumber(p.rotPivot[0])
 			case "pivot y":
 				lv = lua.LNumber(p.rotPivot[1])
+			case "pivot z":
+				lv = lua.LNumber(p.rotPivot[2])
 			case "pos x":
 				lv = lua.LNumber(p.pos[0])
 			case "pos y":

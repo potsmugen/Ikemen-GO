@@ -872,7 +872,7 @@ func (bg backGround) drawTransformed(pos [2]float32, drawscl, bgscl, stglscl flo
 	}
 
 	bg.anim.Draw(&rect, drawX, drawY, sclx, scly, xScale, xBottomScale, yScale, xShear,
-		bg.rot, rcx, [2]float32{0, 0}, stackedPfx, facing, [2]float32{1, 1},
+		bg.rot, rcx, [3]float32{0, 0, 0}, stackedPfx, facing, [2]float32{1, 1},
 		int32(bg.projection), bg.fLength*bgscl, nil, bg.customShader.renderData(bg.enabled && !sys.stage.paused()))
 }
 

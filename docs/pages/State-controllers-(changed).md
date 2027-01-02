@@ -103,10 +103,12 @@ Defaults to 0 if omitted. If 1 it inverts blending on chars "layer".
 
 ### <a name="changed_angledraw_pivot">pivot</a> (nightly build only)
 
-**pivot = *pivot_x*, *pivot_y* (float, float)**
+**pivot = *pivot_x*, *pivot_y*, *pivot_z* (float, float, float)**
 
-Shifts the sprite's rotation center by the specified x and y offsets.
+Shifts the sprite's rotation center by the specified x, y and z offsets.
 Positive x is towards the front of the character.
+Positive z is towards the camera.
+Each angle ignores the offset along its own axis: `value` ignores z, `xangle` ignores x and `yangle` ignores y.
 
 ## <a name="changed_clipboard">AppendToClipboard, DisplayToClipboard</a>
 
@@ -865,11 +867,13 @@ Requires `ownpal` to be a nonzero value.
 
 ### <a name="changed_explod_pivot">pivot</a> (nightly build only)
 
-**pivot = *pivot_x*, *pivot_y* (float, float)**
+**pivot = *pivot_x*, *pivot_y*, *pivot_z* (float, float, float)**
 
-Shifts the explod's rotation center by the specified x and y offsets.
-Positive x is towards the front of the explod
-Defaults to 0, 0.
+Shifts the explod's rotation center by the specified x, y and z offsets.
+Positive x is towards the front of the explod.
+Positive z is towards the camera.
+Each angle ignores the offset along its own axis: `angle` ignores z, `xangle` ignores x and `yangle` ignores y.
+Defaults to 0, 0, 0.
 
 ### <a name="changed_explod_projection">Projection</a>
 
@@ -1835,11 +1839,13 @@ Focal Length of the projection. Does nothing when projection is not perspective 
 
 ### <a name="changed_projectile_projpivot">ProjPivot</a> (nightly build only)
 
-**projpivot = *pivot_x*, *pivot_y* (float, float)**
+**projpivot = *pivot_x*, *pivot_y*, *pivot_z* (float, float, float)**
 
-Shifts the projectile's rotation center by the specified x and y offsets.
+Shifts the projectile's rotation center by the specified x, y and z offsets.
 Positive x is towards the front of the projectile.
-Defaults to 0, 0.
+Positive z is towards the camera.
+Each angle ignores the offset along its own axis: `projangle` ignores z, `projxangle` ignores x and `projyangle` ignores y.
+Defaults to 0, 0, 0.
 
 ### <a name="changed_projectile_projprojection">ProjProjection</a>
 

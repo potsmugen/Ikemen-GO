@@ -1088,7 +1088,7 @@ func (a *Animation) shearOffset(xshear, ys float32) float32 {
 }
 
 func (a *Animation) Draw(window *[4]int32, x, y, xcs, ycs, xs, xbs, ys,
-	rxadd float32, rot Rotation, rcx float32, rotPivot [2]float32, pfx *PalFX, facing float32,
+	rxadd float32, rot Rotation, rcx float32, rotPivot [3]float32, pfx *PalFX, facing float32,
 	airOffsetFix [2]float32, projectionMode int32, fLength float32,
 	ground *GroundTransform, shader CustomShaderRenderData) {
 
@@ -1174,7 +1174,8 @@ func (a *Animation) Draw(window *[4]int32, x, y, xcs, ycs, xs, xbs, ys,
 	}
 
 	// Pivot is in world units, so scale it like the sprite position
-	rcOffset := [2]float32{rotPivot[0] * xcs * sys.widthScale, rotPivot[1] * ycs * sys.heightScale}
+	// Depth uses height pixels, like focal length
+	rcOffset := [3]float32{rotPivot[0] * xcs * sys.widthScale, rotPivot[1] * ycs * sys.heightScale, rotPivot[2] * ycs * sys.heightScale}
 
 	blendMode, blendAlpha := a.alphaToBlend()
 
@@ -1438,7 +1439,7 @@ type SpriteData struct {
 	layerno      int32
 	priority     int32
 	rot          Rotation
-	rotPivot     [2]float32
+	rotPivot     [3]float32
 	screen       bool
 	undarken     bool // Ignore SuperPause "darken"
 	facing       float32
@@ -1489,19 +1490,19 @@ func (sd *SpriteData) groundTransform(cast *stageShadow, height, xscale, yscale,
 			rot.yangle = cast.rot.yangle
 		}
 	} else {
-		spriteRot, spriteShear, pivot = Rotation{}, 0, [2]float32{}
+		spriteRot, spriteShear, pivot = Rotation{}, 0, [3]float32{}
 	}
 
 	h, v, angle := sd.anim.drawSub1(spriteRot.angle, sd.facing)
 	spriteRot.angle = angle
 	xoff, yoff := sd.anim.airOffset(sd.scl[0]*scl*h, sd.scl[1]*scl*v, sd.airOffsetFix)
-	pivotX, pivotY := pivot[0]*scl, -pivot[1]*scl
+	pivotX, pivotY, pivotZ := pivot[0]*scl, -pivot[1]*scl, pivot[2]*scl
 
 	// The sprite above the ground, with Y pointing up
 	sprite := mgl.Translate3D(xoff, height*scl-yoff, 0).
-		Mul4(mgl.Translate3D(pivotX, pivotY, 0)).
+		Mul4(mgl.Translate3D(pivotX, pivotY, pivotZ)).
 		Mul4(rotationMatrix(spriteRot)).
-		Mul4(mgl.Translate3D(-pivotX, -pivotY, 0)).
+		Mul4(mgl.Translate3D(-pivotX, -pivotY, -pivotZ)).
 		Mul4(shearMatrix(spriteShear))
 
 	// A positive yscale means upside down
@@ -2142,7 +2143,7 @@ func (rl ReflectionList) draw(x, y, camScl float32) {
 			(groundLevel+camOffset[1]-shake[1])/scl-y/scl-(s.groundLevel*yscale-offsetY),
 			scl, scl,
 			s.scl[0], s.scl[0],
-			s.scl[1], 0, Rotation{}, float32(sys.gameWidth)/2, [2]float32{0, 0},
+			s.scl[1], 0, Rotation{}, float32(sys.gameWidth)/2, [3]float32{0, 0, 0},
 			pfxCopy, s.facing, s.airOffsetFix, projection, fLength, ground, shader)
 
 		// Restore original animation transparency just in case
@@ -2589,7 +2590,7 @@ func (a *Anim) Draw(ln int16) {
 	window := a.drawWindow()
 	a.anim.Draw(&window, a.x+a.vel[0]-xsoffset+(sys.gameWidth-320)/2,
 		a.y+a.vel[1]+sys.gameHeight-240, 1, 1, xscl, xscl, a.yscl,
-		xshear, a.rot, 0, [2]float32{0, 0}, a.palfx, a.facing, [2]float32{1, 1},
+		xshear, a.rot, 0, [3]float32{0, 0, 0}, a.palfx, a.facing, [2]float32{1, 1},
 		a.projection, fLength, nil, CustomShaderRenderData{})
 }
 

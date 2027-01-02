@@ -1526,7 +1526,7 @@ func (l *Layout) DrawFaceAnim(x, y float32, ln int16, a *Animation, fx *PalFX, s
 	ys := l.scale[1] * float32(l.vfacing) * scale
 	// Xshear offset correction
 	xsoffset := a.shearOffset(-l.xshear, ys)
-	a.Draw(&window, x-xsoffset, y, 1, 1, xs, xs, ys, -l.xshear, l.rot, 0, [2]float32{},
+	a.Draw(&window, x-xsoffset, y, 1, 1, xs, xs, ys, -l.xshear, l.rot, 0, [3]float32{},
 		fx, 1, [2]float32{1, 1}, int32(l.projection), l.fLength*sys.fightScreen.scale, nil, CustomShaderRenderData{})
 }
 
@@ -1561,7 +1561,7 @@ func (l *Layout) DrawAnim(r *[4]int32, x, y, scl, xscl, yscl float32, ln int16, 
 		a.Draw(drawwindow, x+l.offset[0]-xsoffset, y+l.offset[1]+float32(sys.gameHeight-240),
 			scl, scl, (l.scale[0]*xscl)*float32(l.facing), (l.scale[0]*xscl)*float32(l.facing),
 			ys, xshear, l.rot,
-			float32(sys.gameWidth-320)/2, [2]float32{0, 0},
+			float32(sys.gameWidth-320)/2, [3]float32{0, 0, 0},
 			palfx, 1, [2]float32{1, 1}, int32(l.projection), l.fLength, nil, CustomShaderRenderData{})
 	}
 }

@@ -1917,7 +1917,7 @@ type Explod struct {
 	remappal             [2]int32
 	ignorehitpause       bool
 	rot                  Rotation
-	rotPivot             [2]float32
+	rotPivot             [3]float32
 	xshear               float32
 	projection           Projection
 	fLength              float32
@@ -2331,10 +2331,12 @@ func (e *Explod) update() {
 				if syncChar.csf(CSF_angledraw) {
 					e.rot = syncChar.rot
 					pivotScale := syncChar.localscl / e.localscl
-					e.rotPivot = [2]float32{syncChar.angleDrawPivot[0] * pivotScale, syncChar.angleDrawPivot[1] * pivotScale}
+					for i := range e.rotPivot {
+						e.rotPivot[i] = syncChar.angleDrawPivot[i] * pivotScale
+					}
 				} else {
 					e.rot = Rotation{}
-					e.rotPivot = [2]float32{0, 0}
+					e.rotPivot = [3]float32{0, 0, 0}
 				}
 				e.window = syncChar.window
 				e.xshear = syncChar.xshear
@@ -2569,7 +2571,7 @@ func (e *Explod) spriteData(pos3 [3]float32, interpolate bool) *SpriteData {
 	sd.priority = e.sprpriority + int32(pos3[2]*e.localscl)
 	sd.under = e.under
 	sd.rot = rot
-	sd.rotPivot = [2]float32{e.rotPivot[0] * e.localscl * facing, e.rotPivot[1] * e.localscl * e.vfacing}
+	sd.rotPivot = [3]float32{e.rotPivot[0] * e.localscl * facing, e.rotPivot[1] * e.localscl * e.vfacing, e.rotPivot[2] * e.localscl}
 	sd.screen = e.space == Space_screen
 	sd.undarken = parent != nil && parent.ignoreDarkenTime > 0
 	sd.facing = facing
@@ -2877,7 +2879,7 @@ type Projectile struct {
 	aimg            *AfterImage
 	palfx           *PalFX
 	window          [4]float32
-	rotPivot        [2]float32
+	rotPivot        [3]float32
 	xshear          float32
 	localscl        float32
 	baselocalscl    float32
@@ -3515,7 +3517,7 @@ func (p *Projectile) spriteData(pos3 [3]float32, interpolate bool) *SpriteData {
 	sd.layerno = p.layerno
 	sd.priority = p.sprpriority + int32(p.pos[2]*p.localscl)
 	sd.rot = rot
-	sd.rotPivot = [2]float32{p.rotPivot[0] * p.localscl * p.facing, p.rotPivot[1] * p.localscl}
+	sd.rotPivot = [3]float32{p.rotPivot[0] * p.localscl * p.facing, p.rotPivot[1] * p.localscl, p.rotPivot[2] * p.localscl}
 	sd.undarken = owner != nil && owner.ignoreDarkenTime > 0
 	sd.facing = p.facing
 	sd.projection = int32(p.projection)
@@ -3861,7 +3863,7 @@ type CharSystemVar struct {
 	projection            Projection
 	fLength               float32
 	angleDrawScale        [2]float32
-	angleDrawPivot        [2]float32
+	angleDrawPivot        [3]float32
 	trans                 TransType
 	alpha                 [2]int32
 	window                [4]float32
@@ -13051,7 +13053,7 @@ func (c *Char) actionPrepare() {
 		if c.stWgi().ikemenver[0] != 0 || c.stWgi().ikemenver[1] != 0 || c.stWgi().mugenver[0] == 1 || !c.hitPause() {
 			c.setCSF(CSF_angledraw, false)
 			c.angleDrawScale = [2]float32{1, 1}
-			c.angleDrawPivot = [2]float32{0, 0}
+			c.angleDrawPivot = [3]float32{0, 0, 0}
 			c.trans = TT_default
 			c.alpha = [2]int32{255, 0}
 			c.offset = [2]float32{}
@@ -14119,11 +14121,11 @@ func (c *Char) spriteData(p [3]float32, interpolate bool) *SpriteData {
 	//}
 
 	rot := Rotation{}
-	rotPivot := [2]float32{0, 0}
+	rotPivot := [3]float32{0, 0, 0}
 
 	if c.csf(CSF_angledraw) {
 		rot = c.rot
-		rotPivot = [2]float32{c.angleDrawPivot[0] * c.localscl * c.facing, c.angleDrawPivot[1] * c.localscl}
+		rotPivot = [3]float32{c.angleDrawPivot[0] * c.localscl * c.facing, c.angleDrawPivot[1] * c.localscl, c.angleDrawPivot[2] * c.localscl}
 		if c.facing < 0 {
 			rot.angle *= -1
 			rot.yangle *= -1

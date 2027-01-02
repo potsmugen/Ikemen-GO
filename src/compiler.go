@@ -2780,6 +2780,8 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 				opc = OC_explodvar_pivot_x
 			case "y":
 				opc = OC_explodvar_pivot_y
+			case "z":
+				opc = OC_explodvar_pivot_z
 			default:
 				return bvNone(), Error(fmt.Sprintf("Invalid ExplodVar pivot argument: %s", c.token))
 			}
@@ -3770,6 +3772,8 @@ func (c *CharCompiler) expValue(out *BytecodeExp, in *string,
 				opc = OC_projvar_pivot_x
 			case "y":
 				opc = OC_projvar_pivot_y
+			case "z":
+				opc = OC_projvar_pivot_z
 			default:
 				return bvNone(), Error(fmt.Sprintf("Invalid ProjVar pivot argument: %s", c.token))
 			}

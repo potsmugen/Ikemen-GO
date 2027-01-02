@@ -320,7 +320,7 @@ type RenderParams struct {
 	pfx            *PalFX
 	window         *[4]int32
 	rcx, rcy       float32    // Rotation center
-	rcOffset       [2]float32 // Offset for rotation center (AngleDraw pivot)
+	rcOffset       [3]float32 // Offset for rotation center (pivot parameters)
 	projectionMode int32      // Perspective projection
 	fLength        float32    // Focal length
 	xOffset        float32
@@ -494,7 +494,10 @@ func applyRotation(modelview mgl.Mat4, rp RenderParams) mgl.Mat4 {
 	aspectGame := sys.getCurrentAspect()
 	aspectWindow := float32(sys.scrrect[2]) / float32(sys.scrrect[3])
 
-	rotMatrix := rotationMatrix(rp.rot)
+	// X and Y are already centered on the pivot here, so only its depth is left
+	rotMatrix := mgl.Translate3D(0, 0, rp.rcOffset[2]).
+		Mul4(rotationMatrix(rp.rot)).
+		Mul4(mgl.Translate3D(0, 0, -rp.rcOffset[2]))
 
 	if Abs(aspectGame-aspectWindow) > 0.01 {
 		// Focal length is in height pixels, so depth must be too: rotate in unstretched height-pixel space
