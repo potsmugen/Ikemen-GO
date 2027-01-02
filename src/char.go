@@ -2508,9 +2508,14 @@ func (e *Explod) spriteData(pos3 [3]float32, interpolate bool) *SpriteData {
 	}
 
 	// Facing must be applied after interpolation
-	if (facing < 0) != (e.vfacing < 0) {
+	// Each mirror flips different angles. With both, angle z is flipped twice and keeps its direction
+	if facing < 0 {
 		rot.angle *= -1
 		rot.yangle *= -1
+	}
+	if e.vfacing < 0 {
+		rot.angle *= -1
+		rot.xangle *= -1
 	}
 
 	if alp[0] < 0 {
