@@ -169,6 +169,24 @@ script.go (Go API) ↔ external/script/*.lua
   - Other games (web search, Dec 2026): Street Fighter 6, Tekken 8 (1-6 frames), Injustice 2, KOF XV (0-10) and Fatal Fury: City of the Wolves (1-5) have a setting, mostly in training mode. Mortal Kombat 1 has it for offline matches. 2XKO uses the same fixed 3 frames online and offline.
   - Open: its own number, or a toggle that reuses `Rollback.FrameDelay` (always matches online).
 - **Wrong error for unknown ExplodVar names.** The outer `default` of the `explodvar` case in `expValue()` (`src/compiler.go`) returns "Invalid ExplodVar angle argument" for any unknown name. It should say "Invalid ExplodVar argument", like ProjVar. The inner `angle` case has the same text and is correct. Found while reviewing PR #4314, which edits the same line, so fix it after that merges.
+- **Own opcode lists for the largest trigger groups.** ExplodVar and ProjVar have their own lists (`OC_explodvar_`, `OC_projvar_`) and functions instead of using `ex2`. Each list holds 256 opcodes, and each new list uses one of the 92 free slots in the main list.
+  - Next: HitDefVar (52, in `ex3`), before adding its missing parameters. Then StageVar (101, in `const`) and GetHitVar (90, in `ex`), since those lists are nearly full (251 and 255 used). PalFXVar (35) is optional. Leave smaller groups where they are.
+  - Rejected: two-byte opcodes. All bytecode would grow, and numbers and jumps are packed into single opcodes.
+- **Missing HitDefVar parameters.** HitDef has 117 parameters, not counting alternative names and `palfx.*`. HitDefVar reads 33 of them, and `attr` is covered by HitDefAttr. The other 83 (counted from `hitDefSub` in `src/compiler_functions.go`, Jan 2027):
+  - Damage and resources (8): `getpower`, `givepower`, `kill`, `guard.kill`, `redlife`, `dizzypoints`, `guardpoints`, `score`.
+  - Times (9): `ground.hittime`, `air.hittime`, `down.hittime`, `guard.hittime`, `ground.slidetime`, `guard.slidetime`, `guard.ctrltime`, `airguard.ctrltime`, `unhittabletime`.
+  - Fall and down (11): `fall`, `fall.animtype`, `fall.damage`, `fall.kill`, `fall.recover`, `fall.recovertime`, `air.fall`, `forcenofall`, `down.bounce`, `down.recover`, `down.recovertime`.
+  - Hit rules (12): `affectteam`, `air.juggle`, `chainid`, `nochainid`, `hitonce`, `numhits`, `teamside`, `keepstate`, `ignorereversaldef`, `missonoverride`, `p2clsncheck`, `p2clsnrequire`.
+  - Types (4): `ground.type`, `air.type`, `animtype`, `air.animtype`.
+  - Distance (4): `mindist`, `maxdist`, `snap`, `attack.depth`.
+  - Push and friction (7): `cornerpush.velmul` for ground, air, down, guard and airguard, `stand.friction`, `crouch.friction`.
+  - Facing and state (6): `p1facing`, `p2facing`, `p1getp2facing`, `p2getp1state`, `forcestand`, `forcecrouch`.
+  - Draw priority (2): `p1sprpriority`, `p2sprpriority`.
+  - Sparks and sound (6): `sparkangle`, `sparkscale`, `guard.sparkangle`, `guard.sparkscale`, `hitsound.channel`, `guardsound.channel`.
+  - Shake (14): `envshake.*` (8), `fall.envshake.*` (6).
+  - They need about 98 opcodes, since some have several values. With the current 52 that's about 150, so give HitDefVar its own list first.
+  - Suggested order: damage and resources, times, fall and hit rules first, since they look the most useful for AI and system code. Shake last.
+  - Open: whether to add all of them, and the syntax for `nochainid`, which takes a list of IDs. Compare with GetHitVar for names.
 - **Texture filter setting for stage models (idea, not started).** A `[Model]` parameter that sets all of the model's textures to closest or bilinear. The default keeps the model's own filters.
   - Cause: `loadglTFModel` (`src/model.go`) uses each texture's glTF sampler. Without a filter in the sampler it's linear, but without a sampler it's nearest, so models can look different for no clear reason.
   - Plan: replace `mag` and `min` before both `queueModelTextureUpload` calls. Keep mipmaps in both modes, or distant textures shimmer. No shader or backend changes.
